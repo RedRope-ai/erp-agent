@@ -1,7 +1,9 @@
 package cn.iocoder.yudao.module.erp.dal.mysql.stock;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.batch.ErpStockBatchPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockBatchDO;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -14,6 +16,14 @@ import java.util.List;
  */
 @Mapper
 public interface ErpStockBatchMapper extends BaseMapperX<ErpStockBatchDO> {
+
+    default PageResult<ErpStockBatchDO> selectPage(ErpStockBatchPageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<ErpStockBatchDO>()
+                .eqIfPresent(ErpStockBatchDO::getProductId, reqVO.getProductId())
+                .eqIfPresent(ErpStockBatchDO::getWarehouseId, reqVO.getWarehouseId())
+                .likeIfPresent(ErpStockBatchDO::getBatchNo, reqVO.getBatchNo())
+                .orderByDesc(ErpStockBatchDO::getId));
+    }
 
     default ErpStockBatchDO selectByProductWarehouseBatch(Long productId, Long warehouseId, String batchNo) {
         return selectOne(new LambdaQueryWrapperX<ErpStockBatchDO>()

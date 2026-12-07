@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.batch.ErpStockBatchPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockBatchDO;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
 
@@ -29,5 +31,7 @@ public interface ErpStockBatchService {
     void rollback(Long productId, Long warehouseId, List<ErpStockBatchAllocation> allocations, boolean inbound);
 
     List<ErpStockBatchDO> getInStockList(Long productId, Long warehouseId);
+
+    PageResult<ErpStockBatchDO> getStockBatchPage(ErpStockBatchPageReqVO pageReqVO);
 
 }

@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.erp.service.stock;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.serial.ErpSerialNumberPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpSerialNumberDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpSerialNumberMapper;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpSerialStatusEnum;
@@ -114,6 +116,11 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
     @Override
     public List<ErpSerialNumberDO> getInStockList(Long productId, Long warehouseId) {
         return serialNumberMapper.selectListInStock(productId, warehouseId);
+    }
+
+    @Override
+    public PageResult<ErpSerialNumberDO> getSerialNumberPage(ErpSerialNumberPageReqVO pageReqVO) {
+        return serialNumberMapper.selectPage(pageReqVO);
     }
 
     static List<String> parseSerialNos(String serialNos) {

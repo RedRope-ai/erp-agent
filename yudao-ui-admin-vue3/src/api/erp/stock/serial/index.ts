@@ -7,6 +7,10 @@ export interface SerialNumberVO {
   warehouseId: number
   batchNo?: string
   status: number
+  createTime?: Date
+  productName?: string
+  unitName?: string
+  warehouseName?: string
 }
 
 export const SerialNumberApi = {
@@ -15,5 +19,9 @@ export const SerialNumberApi = {
       url: `/erp/serial-number/in-stock-list`,
       params: { productId, warehouseId }
     })
+  },
+
+  getSerialNumberPage: async (params: any) => {
+    return await request.get({ url: `/erp/serial-number/page`, params })
   }
 }

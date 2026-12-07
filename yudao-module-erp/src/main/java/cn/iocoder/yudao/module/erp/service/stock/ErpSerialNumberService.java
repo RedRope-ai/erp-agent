@@ -1,5 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.stock;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.serial.ErpSerialNumberPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpSerialNumberDO;
 
 import java.math.BigDecimal;
@@ -40,5 +42,7 @@ public interface ErpSerialNumberService {
     void markReturned(Long productId, String serialNo, Integer bizType, Long bizId, Long bizItemId);
 
     List<ErpSerialNumberDO> getInStockList(Long productId, Long warehouseId);
+
+    PageResult<ErpSerialNumberDO> getSerialNumberPage(ErpSerialNumberPageReqVO pageReqVO);
 
 }

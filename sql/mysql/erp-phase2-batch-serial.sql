@@ -5,6 +5,7 @@
 --   sql/mysql/erp-phase0-menu-scope.sql
 --   sql/mysql/erp-phase1-stock-three-qty.sql
 --   sql/mysql/erp-phase2-batch-serial.sql
+--   sql/mysql/erp-phase2-batch-serial-menu.sql
 -- 已按最新 erp-schema-from-do.sql 重建的库不必再跑本脚本（结构已含这些列和表）。
 SET NAMES utf8mb4;
 

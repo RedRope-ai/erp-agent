@@ -6,6 +6,9 @@ export interface StockBatchVO {
   warehouseId: number
   batchNo: string
   count: number
+  productName?: string
+  unitName?: string
+  warehouseName?: string
 }
 
 export const StockBatchApi = {
@@ -14,5 +17,9 @@ export const StockBatchApi = {
       url: `/erp/stock-batch/simple-list`,
       params: { productId, warehouseId }
     })
+  },
+
+  getStockBatchPage: async (params: any) => {
+    return await request.get({ url: `/erp/stock-batch/page`, params })
   }
 }

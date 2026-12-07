@@ -20,4 +20,11 @@ public class ErpStockBatchRespVO {
     @Schema(description = "批次现存量")
     private BigDecimal count;
 
+    @Schema(description = "产品名称")
+    private String productName;
+    @Schema(description = "产品单位")
+    private String unitName;
+    @Schema(description = "仓库名称")
+    private String warehouseName;
+
 }

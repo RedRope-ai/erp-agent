@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.erp.service.stock;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.batch.ErpStockBatchPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockBatchDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockBatchMapper;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
@@ -97,6 +99,11 @@ public class ErpStockBatchServiceImpl implements ErpStockBatchService {
     @Override
     public List<ErpStockBatchDO> getInStockList(Long productId, Long warehouseId) {
         return stockBatchMapper.selectListInStockFifo(productId, warehouseId);
+    }
+
+    @Override
+    public PageResult<ErpStockBatchDO> getStockBatchPage(ErpStockBatchPageReqVO pageReqVO) {
+        return stockBatchMapper.selectPage(pageReqVO);
     }
 
     private void increase(Long productId, Long warehouseId, String batchNo, BigDecimal count) {
