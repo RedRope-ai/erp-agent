@@ -58,3 +58,5 @@ application-my.yaml
 /output
 /.playwright-cli
 /.playwright-mcp
+
+dump.rdb
