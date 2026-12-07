@@ -79,10 +79,10 @@ service.interceptors.request.use(
     if (getAccessToken() && isToken) {
       config.headers.Authorization = 'Bearer ' + getAccessToken() // 让每个请求携带自定义 token
     }
-    // 设置租户
+    // 设置租户。单组织部署关闭切换入口后，仍传递已解析的 tenant-id
+    const tenantId = getTenantId()
+    if (tenantId) config.headers['tenant-id'] = tenantId
     if (tenantEnable && tenantEnable === 'true') {
-      const tenantId = getTenantId()
-      if (tenantId) config.headers['tenant-id'] = tenantId
       // 只有登录时，才设置 visit-tenant-id 访问租户
       const visitTenantId = getVisitTenantId()
       if (config.headers.Authorization && visitTenantId && isVisitTenant) {

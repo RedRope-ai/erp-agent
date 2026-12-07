@@ -24,7 +24,7 @@
     <!-- 左边的欢迎语 + 装饰场景（装饰节点不进入读屏） -->
     <section class="login-visual">
       <div class="visual-copy">
-        <div class="visual-kicker" aria-hidden="true"><span></span>WORKSPACE</div>
+        <div class="visual-kicker" aria-hidden="true"><span></span>进销存</div>
         <h1>{{ t('login.welcome') }}</h1>
         <p>{{ t('login.message') }}</p>
       </div>

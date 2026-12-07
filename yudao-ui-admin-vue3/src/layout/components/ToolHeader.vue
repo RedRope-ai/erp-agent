@@ -1,6 +1,5 @@
 <script lang="tsx">
 import { defineComponent, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import router from '@/router'
 import { Message } from '@/layout/components/Message'
 import { Collapse } from '@/layout/components/Collapse'
 import { UserInfo } from '@/layout/components/UserInfo'
@@ -12,7 +11,6 @@ import { LocaleDropdown } from '@/layout/components/LocaleDropdown'
 import { ThemeSwitch } from '@/layout/components/ThemeSwitch'
 import RouterSearch from '@/components/RouterSearch/index.vue'
 import TenantVisit from '@/layout/components/TenantVisit/index.vue'
-import FmsAccountSetSwitch from '@/views/fms/components/account-set/FmsAccountSetSwitch.vue'
 import { useSetting } from '@/layout/components/Setting'
 import { useAppStore } from '@/store/modules/app'
 import { useDesign } from '@/hooks/web/useDesign'
@@ -50,9 +48,6 @@ const locale = computed(() => appStore.getLocale)
 // 消息图标
 const message = computed(() => appStore.getMessage)
 
-// IM即时通讯图标
-const im = computed(() => appStore.getIm)
-
 // 是否隐藏全局设置入口，仅 VITE_HIDE_GLOBAL_SETTING 为 'true' 时隐藏
 const hideSetting = import.meta.env.VITE_HIDE_GLOBAL_SETTING === 'true'
 
@@ -63,14 +58,6 @@ const mobile = computed(() => appStore.getMobile)
 const hasTenantVisitPermission = computed(
   () => import.meta.env.VITE_APP_TENANT_ENABLE === 'true' && checkPermi(['system:tenant:visit'])
 )
-
-// 顶部聊天入口：用路由 name resolve 出完整 URL，在新标签页打开 IM 主页
-// 场景考虑：IM 是全屏沉浸式壳，如果在当前页 push 会把原来在用的后台管理界面挤掉；开新 Tab 更符合用户预期
-const goToChat = () => {
-  // 用路由 name resolve 出完整 URL，在新标签页打开 IM 主页
-  const { href } = router.resolve({ name: 'ImHome' })
-  window.open(href, '_blank')
-}
 
 export default defineComponent({
   name: 'ToolHeader',
@@ -228,9 +215,8 @@ export default defineComponent({
           </div>
         ) : undefined}
         <div ref={rightRef} class="h-full flex items-center">
-          <FmsAccountSetSwitch />
           {hasTenantVisitPermission.value ? <TenantVisit /> : undefined}
-          {/* 项目配置、IM 入口为原生 button，可键盘聚焦并带可访问名称 */}
+          {/* 项目配置入口为原生 button，可键盘聚焦并带可访问名称 */}
           {hideSetting ? undefined : (
             <button
               type="button"
@@ -281,18 +267,6 @@ export default defineComponent({
           ) : undefined}
           {message.value ? (
             <Message class="header-action" color="var(--top-header-text-color)"></Message>
-          ) : undefined}
-          {/* IM 聊天入口 */}
-          {im.value ? (
-            <button
-              type="button"
-              class={['header-action', `${prefixCls}__action`]}
-              title={t('layout.openChat')}
-              aria-label={t('layout.openChat')}
-              onClick={goToChat}
-            >
-              <Icon color="var(--top-header-text-color)" size={18} icon="ep:chat-dot-round" />
-            </button>
           ) : undefined}
           <UserInfo></UserInfo>
         </div>

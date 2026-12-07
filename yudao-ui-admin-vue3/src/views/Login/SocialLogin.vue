@@ -208,7 +208,7 @@ const loginData = reactive({
   captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE !== 'false',
   tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE !== 'false',
   loginForm: {
-    tenantName: '芋道源码',
+    tenantName: import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || '',
     username: 'admin',
     password: 'admin123',
     captchaVerification: '',
@@ -233,10 +233,15 @@ const getCode = async () => {
     verify.value.show()
   }
 }
-//获取租户ID
+//获取租户ID。单组织部署关闭租户输入后，仍按默认租户名解析
 const getTenantId = async () => {
-  if (loginData.tenantEnable) {
-    const res = await LoginApi.getTenantIdByName(loginData.loginForm.tenantName)
+  const tenantName =
+    loginData.loginForm.tenantName || import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || ''
+  if (!tenantName) {
+    return
+  }
+  const res = await LoginApi.getTenantIdByName(tenantName)
+  if (res) {
     authUtil.setTenantId(res)
   }
 }

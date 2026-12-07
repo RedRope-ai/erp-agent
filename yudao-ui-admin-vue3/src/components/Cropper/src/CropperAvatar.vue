@@ -17,7 +17,7 @@ import { useDesign } from '@/hooks/web/useDesign'
 
 import { useI18n } from 'vue-i18n'
 import CopperModal from './CopperModal.vue'
-import avatar from '@/assets/imgs/avatar.gif'
+import avatar from '@/assets/imgs/avatar.svg'
 
 defineOptions({ name: 'CropperAvatar' })
 

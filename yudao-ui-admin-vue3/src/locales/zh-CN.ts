@@ -148,8 +148,8 @@ export default {
     small: '小'
   },
   login: {
-    welcome: '欢迎使用本系统',
-    message: '开箱即用的中后台管理系统',
+    welcome: '欢迎使用聚源进销存',
+    message: '采购、销售、库存一体化管理',
     tenantname: '租户名称',
     username: '用户名',
     password: '密码',
@@ -234,8 +234,8 @@ export default {
   },
   workplace: {
     welcome: '你好',
-    happyDay: '祝你开心每一天!',
-    toady: '今日晴',
+    happyDay: '',
+    toady: '采购、销售、库存一体化管理',
     notice: '通知公告',
     project: '项目数',
     access: '项目访问',
@@ -408,8 +408,8 @@ export default {
       qrSignInFormTitle: '二维码登录',
       signUpFormTitle: '注册',
       forgetFormTitle: '重置密码',
-      signInTitle: '开箱即用的中后台管理系统',
-      signInDesc: '输入您的个人详细信息开始使用！',
+      signInTitle: '聚源进销存',
+      signInDesc: '管理采购、销售与库存',
       policy: '我同意xxx隐私政策',
       scanSign: `扫码后点击"确认"，即可完成登录`,
       loginButton: '登录',

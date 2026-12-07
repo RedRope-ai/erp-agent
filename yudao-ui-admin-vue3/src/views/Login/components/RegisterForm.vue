@@ -237,10 +237,15 @@ const getCode = async () => {
   }
 }
 
-// 获取租户 ID
+// 获取租户 ID。单组织部署关闭租户输入后，仍按默认租户名解析
 const getTenantId = async () => {
-  if (registerData.tenantEnable === 'true') {
-    const res = await LoginApi.getTenantIdByName(registerData.registerForm.tenantName)
+  const tenantName =
+    registerData.registerForm.tenantName || import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || ''
+  if (!tenantName) {
+    return
+  }
+  const res = await LoginApi.getTenantIdByName(tenantName)
+  if (res) {
     authUtil.setTenantId(res)
   }
 }

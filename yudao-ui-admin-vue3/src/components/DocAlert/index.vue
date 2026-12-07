@@ -16,9 +16,9 @@ defineProps({
   url: { type: String }
 })
 
-/** 是否开启 */
+/** 是否开启：仅当显式为 true 才显示，默认关闭 */
 const getEnable = () => {
-  return import.meta.env.VITE_APP_DOCALERT_ENABLE !== 'false'
+  return import.meta.env.VITE_APP_DOCALERT_ENABLE === 'true'
 }
 </script>
 <style scoped>

@@ -198,9 +198,7 @@ const getCode = async () => {
 }
 
 const getSmsCode = async (params) => {
-  if (resetPasswordData.tenantEnable === 'true') {
-    await getTenantId()
-  }
+  await getTenantId()
   smsVO.captchaVerification = params.captchaVerification
   smsVO.mobile = resetPasswordData.mobile
   await sendSmsCode(smsVO).then(async () => {
@@ -226,14 +224,17 @@ watch(
 )
 
 const getTenantId = async () => {
-  if (resetPasswordData.tenantEnable === 'true') {
-    const res = await LoginApi.getTenantIdByName(resetPasswordData.tenantName)
-    if (res == null) {
-      message.error(t('login.invalidTenantName'))
-      throw t('login.invalidTenantName')
-    }
-    authUtil.setTenantId(res)
+  const tenantName =
+    resetPasswordData.tenantName || import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || ''
+  if (!tenantName) {
+    return
   }
+  const res = await LoginApi.getTenantIdByName(tenantName)
+  if (res == null) {
+    message.error(t('login.invalidTenantName'))
+    throw t('login.invalidTenantName')
+  }
+  authUtil.setTenantId(res)
 }
 
 // 重置密码

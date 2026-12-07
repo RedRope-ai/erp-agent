@@ -147,8 +147,8 @@ export default {
     small: 'Small'
   },
   login: {
-    welcome: 'Welcome to the system',
-    message: 'Backstage management system',
+    welcome: 'Welcome to Juyuan ERP',
+    message: 'Purchase, sales and inventory in one place',
     tenantname: 'TenantName',
     username: 'Username',
     password: 'Password',
@@ -233,8 +233,8 @@ export default {
   },
   workplace: {
     welcome: 'Hello',
-    happyDay: 'Wish you happy every day!',
-    toady: `It's sunny today`,
+    happyDay: '',
+    toady: 'Purchase, sales and inventory in one place',
     notice: 'Announcement',
     project: 'Project',
     access: 'Project access',
@@ -411,8 +411,8 @@ export default {
       signUpFormTitle: 'Sign up',
       forgetFormTitle: 'Reset password',
 
-      signInTitle: 'Backstage management system',
-      signInDesc: 'Enter your personal details and get started!',
+      signInTitle: 'Juyuan ERP',
+      signInDesc: 'Manage purchasing, sales and inventory',
       policy: 'I agree to the xxx Privacy Policy',
       scanSign: `scanning the code to complete the login`,
 
