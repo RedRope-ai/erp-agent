@@ -32,6 +32,7 @@
 1. `sql/mysql/ruoyi-vue-pro.sql` — 框架基础表
 2. `sql/mysql/erp-schema-from-do.sql` — ERP 模块表，已包含库存三量字段
 3. `sql/mysql/erp-phase0-menu-scope.sql` — ERP 菜单与权限
+4. `sql/mysql/erp-p0-branding.sql` — 聚源品牌、隐藏开发者菜单、ERP 业务图标
 
 `sql/mysql/erp-phase1-stock-three-qty.sql` 是阶段 1 的增量脚本，三量字段已并入 `erp-schema-from-do.sql`，**新建库时不要执行**，否则会报字段已存在。
 
