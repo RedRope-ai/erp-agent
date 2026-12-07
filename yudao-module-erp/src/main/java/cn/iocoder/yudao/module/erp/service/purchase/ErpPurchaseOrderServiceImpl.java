@@ -8,8 +8,10 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
@@ -49,6 +51,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     private ErpPurchaseOrderMapper purchaseOrderMapper;
     @Resource
     private ErpPurchaseOrderItemMapper purchaseOrderItemMapper;
+    @Resource
+    private ErpPurchaseInMapper purchaseInMapper;
 
     @Resource
     private ErpNoRedisDAO noRedisDAO;
@@ -182,6 +186,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closePurchaseOrder(Long id) {
         ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        validateNoUnapprovedPurchaseIn(id);
         List<ErpPurchaseOrderItemDO> items = purchaseOrderItemMapper.selectListByOrderId(id);
         BigDecimal closedIncrement = BigDecimal.ZERO;
         for (ErpPurchaseOrderItemDO item : items) {
@@ -198,6 +203,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closePurchaseOrderItem(Long id, Long itemId) {
         ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        validateNoUnapprovedPurchaseIn(id);
         ErpPurchaseOrderItemDO item = purchaseOrderItemMapper.selectById(itemId);
         if (item == null || !id.equals(item.getOrderId())) {
             throw exception(PURCHASE_ORDER_NOT_EXISTS);
@@ -208,6 +214,16 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         }
         purchaseOrderMapper.updateById(new ErpPurchaseOrderDO().setId(id)
                 .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    private void validateNoUnapprovedPurchaseIn(Long orderId) {
+        List<ErpPurchaseInDO> unapproved = purchaseInMapper.selectListByOrderIdAndStatusNot(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        if (CollUtil.isEmpty(unapproved)) {
+            return;
+        }
+        throw exception(PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN,
+                CollUtil.join(convertList(unapproved, ErpPurchaseInDO::getNo), "、"));
     }
 
     private BigDecimal closePurchaseOrderItemRemain(ErpPurchaseOrderItemDO item) {

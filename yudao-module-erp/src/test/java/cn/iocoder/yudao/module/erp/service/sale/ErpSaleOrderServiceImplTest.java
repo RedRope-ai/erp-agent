@@ -4,8 +4,10 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED;
@@ -42,6 +45,8 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpSaleOrderMapper saleOrderMapper;
     @Mock
     private ErpSaleOrderItemMapper saleOrderItemMapper;
+    @Mock
+    private ErpSaleOutMapper saleOutMapper;
     @Mock
     private ErpProductService productService;
     @Mock
@@ -185,6 +190,21 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> saleOrderService.closeSaleOrder(1L), SALE_ORDER_CLOSE_FAIL_NO_REMAIN);
         verify(stockService, never()).unreserve(any(), any(), any());
+    }
+
+    @Test
+    public void testCloseSaleOrder_unapprovedOutBlocked() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(saleOutMapper.selectListByOrderIdAndStatusNot(1L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpSaleOutDO().setId(20L).setNo("XSCK20261207000009")
+                        .setStatus(ErpAuditStatus.PROCESS.getStatus())));
+
+        assertServiceException(() -> saleOrderService.closeSaleOrder(1L),
+                SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT, "XSCK20261207000009");
+        verify(stockService, never()).unreserve(any(), any(), any());
+        verify(saleOrderItemMapper, never()).updateById(any(ErpSaleOrderItemDO.class));
     }
 
     @Test

@@ -46,10 +46,10 @@ public interface ErpSaleOrderMapper extends BaseMapperX<ErpSaleOrderDO> {
         } else if (Objects.equals(reqVO.getReturnStatus(), ErpSaleOrderPageReqVO.RETURN_STATUS_ALL)) {
             query.apply("t.return_count = t.total_count");
         }
-        // 可销售出库
+        // 可销售出库：剩余 = 总量 - 已出库 - 关单，关单后不再出现在出库选择里
         if (Boolean.TRUE.equals(reqVO.getOutEnable())) {
             query.eq(ErpSaleOrderDO::getStatus, ErpAuditStatus.APPROVE.getStatus())
-                    .apply("t.out_count < t.total_count");
+                    .apply("t.out_count + IFNULL(t.closed_count, 0) < t.total_count");
         }
         // 可销售退货
         if (Boolean.TRUE.equals(reqVO.getReturnEnable())) {

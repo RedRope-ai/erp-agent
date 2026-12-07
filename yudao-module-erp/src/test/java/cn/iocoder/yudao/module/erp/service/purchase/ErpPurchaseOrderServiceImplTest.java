@@ -2,8 +2,10 @@ package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED;
@@ -42,6 +45,8 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpPurchaseOrderMapper purchaseOrderMapper;
     @Mock
     private ErpPurchaseOrderItemMapper purchaseOrderItemMapper;
+    @Mock
+    private ErpPurchaseInMapper purchaseInMapper;
     @Mock
     private ErpProductService productService;
     @Mock
@@ -182,6 +187,21 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> purchaseOrderService.closePurchaseOrder(1L), PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN);
         verify(stockService, never()).removeInTransit(any(), any(), any());
+    }
+
+    @Test
+    public void testClosePurchaseOrder_unapprovedInBlocked() {
+        when(purchaseOrderMapper.selectById(1L)).thenReturn(new ErpPurchaseOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setInCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(purchaseInMapper.selectListByOrderIdAndStatusNot(1L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpPurchaseInDO().setId(20L).setNo("CGRK20261207000009")
+                        .setStatus(ErpAuditStatus.PROCESS.getStatus())));
+
+        assertServiceException(() -> purchaseOrderService.closePurchaseOrder(1L),
+                PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN, "CGRK20261207000009");
+        verify(stockService, never()).removeInTransit(any(), any(), any());
+        verify(purchaseOrderItemMapper, never()).updateById(any(ErpPurchaseOrderItemDO.class));
     }
 
     @Test

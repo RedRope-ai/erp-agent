@@ -74,4 +74,10 @@ public interface ErpSaleOutMapper extends BaseMapperX<ErpSaleOutDO> {
                 .eq(ErpSaleOutDO::getStatus, status));
     }
 
+    default List<ErpSaleOutDO> selectListByOrderIdAndStatusNot(Long orderId, Integer status) {
+        return selectList(new LambdaQueryWrapper<ErpSaleOutDO>()
+                .eq(ErpSaleOutDO::getOrderId, orderId)
+                .ne(ErpSaleOutDO::getStatus, status));
+    }
+
 }

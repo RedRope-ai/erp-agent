@@ -10,8 +10,10 @@ import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSa
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
@@ -50,6 +52,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     private ErpSaleOrderMapper saleOrderMapper;
     @Resource
     private ErpSaleOrderItemMapper saleOrderItemMapper;
+    @Resource
+    private ErpSaleOutMapper saleOutMapper;
 
     @Resource
     private ErpNoRedisDAO noRedisDAO;
@@ -194,6 +198,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closeSaleOrder(Long id) {
         ErpSaleOrderDO order = validateSaleOrder(id);
+        validateNoUnapprovedSaleOut(id);
         List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(id);
         BigDecimal closedIncrement = BigDecimal.ZERO;
         for (ErpSaleOrderItemDO item : items) {
@@ -210,6 +215,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closeSaleOrderItem(Long id, Long itemId) {
         ErpSaleOrderDO order = validateSaleOrder(id);
+        validateNoUnapprovedSaleOut(id);
         ErpSaleOrderItemDO item = saleOrderItemMapper.selectById(itemId);
         if (item == null || !id.equals(item.getOrderId())) {
             throw exception(SALE_ORDER_NOT_EXISTS);
@@ -220,6 +226,16 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         }
         saleOrderMapper.updateById(new ErpSaleOrderDO().setId(id)
                 .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    private void validateNoUnapprovedSaleOut(Long orderId) {
+        List<ErpSaleOutDO> unapproved = saleOutMapper.selectListByOrderIdAndStatusNot(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        if (CollUtil.isEmpty(unapproved)) {
+            return;
+        }
+        throw exception(SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT,
+                CollUtil.join(convertList(unapproved, ErpSaleOutDO::getNo), "、"));
     }
 
     private BigDecimal closeSaleOrderItemRemain(ErpSaleOrderItemDO item) {

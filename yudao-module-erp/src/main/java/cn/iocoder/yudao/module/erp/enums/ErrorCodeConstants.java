@@ -28,6 +28,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_ORDER_ITEM_WAREHOUSE_REQUIRED = new ErrorCode(1_030_101_011, "采购订单项仓库不能为空");
     ErrorCode PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_030_101_012, "关单失败，没有可关闭的剩余数量");
     ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_030_101_013, "反审核失败，订单已关单");
+    ErrorCode PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN = new ErrorCode(1_030_101_014, "关单失败，存在未审核的采购入库单{}，请先审核或作废");
 
     // ========== ERP 采购入库（1-030-102-000） ==========
     ErrorCode PURCHASE_IN_NOT_EXISTS = new ErrorCode(1_030_102_000, "采购入库单不存在");
@@ -72,6 +73,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_ORDER_ITEM_WAREHOUSE_REQUIRED = new ErrorCode(1_020_201_011, "销售订单项仓库不能为空");
     ErrorCode SALE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_020_201_012, "关单失败，没有可关闭的剩余数量");
     ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_020_201_013, "反审核失败，订单已关单");
+    ErrorCode SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT = new ErrorCode(1_020_201_014, "关单失败，存在未审核的销售出库单{}，请先审核或作废");
 
     // ========== ERP 销售出库（1-030-202-000） ==========
     ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_020_202_000, "销售出库单不存在");

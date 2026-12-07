@@ -74,4 +74,10 @@ public interface ErpPurchaseInMapper extends BaseMapperX<ErpPurchaseInDO> {
                 .eq(ErpPurchaseInDO::getStatus, status));
     }
 
+    default List<ErpPurchaseInDO> selectListByOrderIdAndStatusNot(Long orderId, Integer status) {
+        return selectList(new LambdaQueryWrapper<ErpPurchaseInDO>()
+                .eq(ErpPurchaseInDO::getOrderId, orderId)
+                .ne(ErpPurchaseInDO::getStatus, status));
+    }
+
 }

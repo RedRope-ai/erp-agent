@@ -96,6 +96,17 @@
           :formatter="erpCountTableColumnFormatter"
         />
         <el-table-column
+          label="关单数量"
+          align="center"
+          prop="closedCount"
+          :formatter="erpCountTableColumnFormatter"
+        />
+        <el-table-column label="剩余" align="center" min-width="90">
+          <template #default="scope">
+            {{ erpCountTableColumnFormatter(null, null, remainCount(scope.row)) }}
+          </template>
+        </el-table-column>
+        <el-table-column
           label="金额合计"
           align="center"
           prop="totalProductPrice"
@@ -203,4 +214,7 @@ const handleQuery = () => {
   currentRow.value = undefined
   getList()
 }
+
+const remainCount = (row: SaleOrderVO) =>
+  (row.totalCount ?? 0) - (row.outCount ?? 0) - (row.closedCount ?? 0)
 </script>
