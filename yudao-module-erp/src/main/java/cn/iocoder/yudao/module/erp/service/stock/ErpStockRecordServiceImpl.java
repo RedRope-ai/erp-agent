@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.erp.service.stock;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.record.ErpStockRecordPageReqVO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockRecordDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockRecordMapper;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
@@ -41,10 +42,20 @@ public class ErpStockRecordServiceImpl implements ErpStockRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void createStockRecord(ErpStockRecordCreateReqBO createReqBO) {
-        // 1. 更新库存
-        BigDecimal totalCount = stockService.updateStockCountIncrement(
+        stockService.updateStockCountIncrement(
                 createReqBO.getProductId(), createReqBO.getWarehouseId(), createReqBO.getCount());
-        // 2. 创建库存明细
+        insertStockRecord(createReqBO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void createStockRecordAfterStockUpdated(ErpStockRecordCreateReqBO createReqBO) {
+        insertStockRecord(createReqBO);
+    }
+
+    private void insertStockRecord(ErpStockRecordCreateReqBO createReqBO) {
+        ErpStockDO stock = stockService.getStock(createReqBO.getProductId(), createReqBO.getWarehouseId());
+        BigDecimal totalCount = stock != null && stock.getCount() != null ? stock.getCount() : BigDecimal.ZERO;
         ErpStockRecordDO stockRecord = BeanUtils.toBean(createReqBO, ErpStockRecordDO.class)
                 .setTotalCount(totalCount);
         stockRecordMapper.insert(stockRecord);

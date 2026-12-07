@@ -53,9 +53,49 @@ public interface ErpStockService {
      *
      * @param productId 产品编号
      * @param warehouseId 仓库编号
-     * @param count 增量数量：正数，表示增加；负数，表示减少
+     * @param count 增量数量：正数，表示增加；负数，表示减少（按可用量校验）
      * @return 更新后的库存
      */
     BigDecimal updateStockCountIncrement(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 销售预占：增加 reserved_count，现存量不变。按可用量条件更新。
+     */
+    void reserve(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 释放预占：减少 reserved_count。
+     */
+    void unreserve(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 采购在途：增加 in_transit_count。
+     */
+    void addInTransit(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 释放在途：减少 in_transit_count。
+     */
+    void removeInTransit(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 销售出库：同时减少 reserved_count 与 count。
+     */
+    void shipFromReserved(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 销售出库反审：恢复 count，加回 reserved_count。
+     */
+    void unshipToReserved(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 采购入库：减少 in_transit_count，增加 count。
+     */
+    void receiveFromInTransit(Long productId, Long warehouseId, BigDecimal count);
+
+    /**
+     * 采购入库反审：回滚在途与现存量。
+     */
+    void unreceiveToInTransit(Long productId, Long warehouseId, BigDecimal count);
 
 }

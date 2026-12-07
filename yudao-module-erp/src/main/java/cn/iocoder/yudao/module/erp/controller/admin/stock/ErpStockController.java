@@ -64,7 +64,7 @@ public class ErpStockController {
                                                  @RequestParam(value = "productId", required = false) Long productId,
                                                  @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
         ErpStockDO stock = id != null ? stockService.getStock(id) : stockService.getStock(productId, warehouseId);
-        return success(BeanUtils.toBean(stock, ErpStockRespVO.class));
+        return success(fillAvailable(BeanUtils.toBean(stock, ErpStockRespVO.class)));
     }
 
     @GetMapping("/get-count")
@@ -106,7 +106,18 @@ public class ErpStockController {
             MapUtils.findAndThen(productMap, stock.getProductId(), product -> stock.setProductName(product.getName())
                     .setCategoryName(product.getCategoryName()).setUnitName(product.getUnitName()));
             MapUtils.findAndThen(warehouseMap, stock.getWarehouseId(), warehouse -> stock.setWarehouseName(warehouse.getName()));
+            fillAvailable(stock);
         });
+    }
+
+    private static ErpStockRespVO fillAvailable(ErpStockRespVO stock) {
+        if (stock == null) {
+            return null;
+        }
+        BigDecimal count = stock.getCount() != null ? stock.getCount() : BigDecimal.ZERO;
+        BigDecimal reserved = stock.getReservedCount() != null ? stock.getReservedCount() : BigDecimal.ZERO;
+        stock.setAvailable(count.subtract(reserved));
+        return stock;
     }
 
 }

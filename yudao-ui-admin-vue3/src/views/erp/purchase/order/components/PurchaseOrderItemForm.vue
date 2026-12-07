@@ -30,6 +30,30 @@
           </el-form-item>
         </template>
       </el-table-column>
+      <el-table-column label="仓库名称" min-width="125">
+        <template #default="{ row, $index }">
+          <el-form-item
+            :prop="`${$index}.warehouseId`"
+            :rules="formRules.warehouseId"
+            class="mb-0px!"
+          >
+            <el-select
+              v-model="row.warehouseId"
+              clearable
+              filterable
+              placeholder="请选择仓库"
+              @change="onChangeWarehouse($event, row)"
+            >
+              <el-option
+                v-for="item in warehouseList"
+                :key="item.id"
+                :label="item.name"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
+      </el-table-column>
       <el-table-column label="库存" min-width="100">
         <template #default="{ row }">
           <el-form-item class="mb-0px!">
@@ -145,6 +169,7 @@
 <script setup lang="ts">
 import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { StockApi } from '@/api/erp/stock/stock'
+import { WarehouseApi, WarehouseVO } from '@/api/erp/stock/warehouse'
 import {
   erpCountInputFormatter,
   erpPriceInputFormatter,
@@ -160,16 +185,24 @@ const formLoading = ref(false) // 表单的加载中
 const formData = ref<any[]>([])
 const formRules = reactive({
   productId: [{ required: true, message: '产品不能为空', trigger: 'blur' }],
+  warehouseId: [{ required: true, message: '仓库不能为空', trigger: 'blur' }],
   productPrice: [{ required: true, message: '产品单价不能为空', trigger: 'blur' }],
   count: [{ required: true, message: '产品数量不能为空', trigger: 'blur' }]
 })
 const formRef = ref() // 表单 Ref
 const productList = ref<ProductVO[]>([]) // 产品列表
+const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
+const defaultWarehouse = ref<WarehouseVO>() // 默认仓库
 
 /** 初始化设置入库项 */
 watch(
   () => props.items,
   async (val) => {
+    val.forEach((item) => {
+      if (item.warehouseId == null) {
+        item.warehouseId = defaultWarehouse.value?.id
+      }
+    })
     formData.value = val
   },
   { immediate: true }
@@ -222,6 +255,7 @@ const handleAdd = () => {
   const row = {
     id: undefined,
     productId: undefined,
+    warehouseId: defaultWarehouse.value?.id,
     productUnitName: undefined, // 产品单位
     productBarCode: undefined, // 产品条码
     productPrice: undefined,
@@ -253,12 +287,20 @@ const onChangeProduct = (productId, row) => {
   setStockCount(row)
 }
 
+/** 处理仓库变更 */
+const onChangeWarehouse = (_warehouseId: number, row: any) => {
+  setStockCount(row)
+}
+
 /** 加载库存 */
 const setStockCount = async (row: any) => {
   if (!row.productId) {
     return
   }
-  const count = await StockApi.getStockCount(row.productId)
+  const count =
+    row.warehouseId == null
+      ? await StockApi.getStockCount(row.productId)
+      : (await StockApi.getStock2(row.productId, row.warehouseId))?.count
   row.stockCount = count || 0
 }
 
@@ -272,6 +314,13 @@ defineExpose({ validate })
 /** 初始化 */
 onMounted(async () => {
   productList.value = await ProductApi.getProductSimpleList()
+  warehouseList.value = await WarehouseApi.getWarehouseSimpleList()
+  defaultWarehouse.value = warehouseList.value.find((item) => item.defaultStatus)
+  formData.value.forEach((item) => {
+    if (item.warehouseId == null) {
+      item.warehouseId = defaultWarehouse.value?.id
+    }
+  })
   // 默认添加一个
   if (formData.value.length === 0) {
     handleAdd()

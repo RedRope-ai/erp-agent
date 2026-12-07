@@ -6,7 +6,9 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -14,6 +16,7 @@ import org.mockito.Mock;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -21,6 +24,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_IT
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -39,6 +43,8 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpSaleOrderItemMapper saleOrderItemMapper;
     @Mock
     private ErpProductService productService;
+    @Mock
+    private ErpStockService stockService;
 
     @Test
     public void testUpdateSaleOrderOutCount_sameValueDifferentScale() {
@@ -110,6 +116,41 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> saleOrderService.updateSaleOrderReturnCount(1L,
                 Map.of(10L, new BigDecimal("3.5"))), SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED, "商品", item.getOutCount());
         verify(saleOrderItemMapper, never()).updateById(any(ErpSaleOrderItemDO.class));
+    }
+
+    @Test
+    public void testUpdateSaleOrderStatus_approveReservesRemain() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO));
+        when(saleOrderMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("5")).setOutCount(new BigDecimal("1")),
+                new ErpSaleOrderItemDO().setProductId(101L).setWarehouseId(null)
+                        .setCount(new BigDecimal("3")).setOutCount(BigDecimal.ZERO)));
+
+        saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).reserve(100L, 2L, new BigDecimal("4"));
+        verify(stockService, never()).reserve(eq(101L), any(), any());
+    }
+
+    @Test
+    public void testUpdateSaleOrderStatus_processUnreservesRemain() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO));
+        when(saleOrderMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.APPROVE.getStatus()), any()))
+                .thenReturn(1);
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("5")).setOutCount(BigDecimal.ZERO)));
+
+        saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+
+        verify(stockService).unreserve(100L, 2L, new BigDecimal("5"));
     }
 
 }

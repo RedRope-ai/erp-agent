@@ -17,7 +17,13 @@
             :rules="formRules.warehouseId"
             class="mb-0px!"
           >
-            <el-select v-model="row.warehouseId" clearable filterable placeholder="请选择仓库">
+            <el-select
+              v-model="row.warehouseId"
+              clearable
+              filterable
+              placeholder="请选择仓库"
+              :disabled="!!row.warehouseLocked"
+            >
               <el-option
                 v-for="item in warehouseList"
                 :key="item.id"
@@ -193,7 +199,9 @@ watch(
   () => props.items,
   async (val) => {
     val.forEach((item) => {
-      if (item.warehouseId == null) {
+      if (item.warehouseId != null) {
+        item.warehouseLocked = true
+      } else {
         item.warehouseId = defaultWarehouse.value?.id
       }
       if (item.stockCount === null && item.warehouseId != null) {

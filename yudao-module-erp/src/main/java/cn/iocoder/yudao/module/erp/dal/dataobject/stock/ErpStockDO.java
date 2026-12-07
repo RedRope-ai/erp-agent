@@ -42,8 +42,25 @@ public class ErpStockDO extends BaseDO {
      */
     private Long warehouseId;
     /**
-     * 库存数量
+     * 现存量
      */
     private BigDecimal count;
+    /**
+     * 预占数量
+     */
+    private BigDecimal reservedCount;
+    /**
+     * 在途数量
+     */
+    private BigDecimal inTransitCount;
+
+    /**
+     * 可用量，不落库：count - reservedCount
+     */
+    public BigDecimal getAvailable() {
+        BigDecimal current = count != null ? count : BigDecimal.ZERO;
+        BigDecimal reserved = reservedCount != null ? reservedCount : BigDecimal.ZERO;
+        return current.subtract(reserved);
+    }
 
 }

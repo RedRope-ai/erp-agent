@@ -30,10 +30,17 @@ public interface ErpStockRecordService {
     PageResult<ErpStockRecordDO> getStockRecordPage(ErpStockRecordPageReqVO pageReqVO);
 
     /**
-     * 创建库存明细
+     * 创建库存明细（同时按 count 增减现存量）
      *
      * @param createReqBO 创建库存明细 BO
      */
     void createStockRecord(@Valid ErpStockRecordCreateReqBO createReqBO);
+
+    /**
+     * 结存已由预占出库 / 在途入库等原子更新后，只写流水。totalCount 再读现存量。
+     *
+     * @param createReqBO 创建库存明细 BO
+     */
+    void createStockRecordAfterStockUpdated(@Valid ErpStockRecordCreateReqBO createReqBO);
 
 }

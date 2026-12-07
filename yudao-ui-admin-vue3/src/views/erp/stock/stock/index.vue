@@ -66,9 +66,27 @@
       <el-table-column label="产品单位" align="center" prop="unitName" />
       <el-table-column label="产品分类" align="center" prop="categoryName" />
       <el-table-column
-        label="库存量"
+        label="现存量"
         align="center"
         prop="count"
+        :formatter="erpCountTableColumnFormatter"
+      />
+      <el-table-column
+        label="预占"
+        align="center"
+        prop="reservedCount"
+        :formatter="erpCountTableColumnFormatter"
+      />
+      <el-table-column
+        label="在途"
+        align="center"
+        prop="inTransitCount"
+        :formatter="erpCountTableColumnFormatter"
+      />
+      <el-table-column
+        label="可用量"
+        align="center"
+        prop="available"
         :formatter="erpCountTableColumnFormatter"
       />
       <el-table-column label="仓库" align="center" prop="warehouseName" />

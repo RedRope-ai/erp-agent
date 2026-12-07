@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -66,6 +67,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpStockService stockService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -76,7 +79,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         // 1.1 校验采购订单已审核
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(createReqVO.getOrderId());
         // 1.2 校验入库项的有效性
-        List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(createReqVO.getItems());
+        List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(createReqVO.getOrderId(), createReqVO.getItems());
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
         // 1.4 生成入库单号，并校验唯一性
@@ -113,7 +116,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         // 1.3 校验结算账户
         accountService.validateAccount(updateReqVO.getAccountId());
         // 1.4 校验订单项的有效性
-        List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(updateReqVO.getItems());
+        List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(updateReqVO.getOrderId(), updateReqVO.getItems());
 
         // 2.1 更新入库
         ErpPurchaseInDO updateObj = BeanUtils.toBean(updateReqVO, ErpPurchaseInDO.class)
@@ -190,15 +193,33 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             throw exception(approve ? PURCHASE_IN_APPROVE_FAIL : PURCHASE_IN_PROCESS_FAIL);
         }
 
-        // 3. 变更库存
+        // 3. 变更库存：有仓的订单行走在途；历史空仓库行只改现存量
         List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
+        Map<Long, ErpPurchaseOrderItemDO> orderItemMap = convertMap(
+                purchaseOrderService.getPurchaseOrderItemListByOrderId(purchaseIn.getOrderId()),
+                ErpPurchaseOrderItemDO::getId);
         Integer bizType = approve ? ErpStockRecordBizTypeEnum.PURCHASE_IN.getType()
                 : ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType();
         purchaseInItems.forEach(purchaseInItem -> {
+            ErpPurchaseOrderItemDO orderItem = orderItemMap.get(purchaseInItem.getOrderItemId());
+            boolean fromInTransit = orderItem == null || orderItem.getWarehouseId() != null;
             BigDecimal count = approve ? purchaseInItem.getCount() : purchaseInItem.getCount().negate();
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
-                    purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
-                    bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+            if (fromInTransit) {
+                if (approve) {
+                    stockService.receiveFromInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
+                            purchaseInItem.getCount());
+                } else {
+                    stockService.unreceiveToInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
+                            purchaseInItem.getCount());
+                }
+                stockRecordService.createStockRecordAfterStockUpdated(new ErpStockRecordCreateReqBO(
+                        purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
+                        bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+            } else {
+                stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+                        purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
+                        bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+            }
         });
 
         // 4. 更新采购订单的入库数量
@@ -217,8 +238,16 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         purchaseInMapper.updateById(new ErpPurchaseInDO().setId(id).setPaymentPrice(paymentPrice));
     }
 
-    private List<ErpPurchaseInItemDO> validatePurchaseInItems(List<ErpPurchaseInSaveReqVO.Item> list) {
-        // 1. 校验产品存在
+    private List<ErpPurchaseInItemDO> validatePurchaseInItems(Long orderId, List<ErpPurchaseInSaveReqVO.Item> list) {
+        Map<Long, ErpPurchaseOrderItemDO> orderItemMap = convertMap(
+                purchaseOrderService.getPurchaseOrderItemListByOrderId(orderId), ErpPurchaseOrderItemDO::getId);
+        list.forEach(item -> {
+            ErpPurchaseOrderItemDO orderItem = orderItemMap.get(item.getOrderItemId());
+            if (orderItem != null && orderItem.getWarehouseId() != null
+                    && ObjectUtil.notEqual(orderItem.getWarehouseId(), item.getWarehouseId())) {
+                throw exception(PURCHASE_IN_ITEM_WAREHOUSE_NOT_MATCH);
+            }
+        });
         List<ErpProductDO> productList = productService.validProductList(
                 convertSet(list, ErpPurchaseInSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);

@@ -22,9 +22,21 @@ public class ErpStockRespVO {
     @Schema(description = "仓库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "2802")
     private Long warehouseId;
 
-    @Schema(description = "库存数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "21935")
-    @ExcelProperty("库存数量")
+    @Schema(description = "现存量", requiredMode = Schema.RequiredMode.REQUIRED, example = "21935")
+    @ExcelProperty("现存量")
     private BigDecimal count;
+
+    @Schema(description = "预占数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
+    @ExcelProperty("预占数量")
+    private BigDecimal reservedCount;
+
+    @Schema(description = "在途数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "5")
+    @ExcelProperty("在途数量")
+    private BigDecimal inTransitCount;
+
+    @Schema(description = "可用量", requiredMode = Schema.RequiredMode.REQUIRED, example = "21925")
+    @ExcelProperty("可用量")
+    private BigDecimal available;
 
     // ========== 产品信息 ==========
 

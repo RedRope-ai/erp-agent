@@ -36,6 +36,12 @@ public class ErpPurchaseOrderItemDO extends BaseDO {
      */
     private Long orderId;
     /**
+     * 仓库编号
+     *
+     * 关联 {@link cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO#getId()}
+     */
+    private Long warehouseId;
+    /**
      * 产品编号
      *
      * 关联 {@link ErpProductDO#getId()}

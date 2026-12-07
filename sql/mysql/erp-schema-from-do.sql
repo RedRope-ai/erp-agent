@@ -3,7 +3,8 @@
 -- 官方文档里的 erp SQL 压缩包不在开源仓库中，这里不使用那份脚本。
 -- 字符串长度、decimal(24,6)、普通索引是为了能启动而取的保守定义，可能和未公开的官方脚本不一致。
 -- 每张表额外有 tenant_id：实体没有该字段，但 TenantDatabaseInterceptor 对未标 @TenantIgnore 的表会拼上租户条件。
--- erp_stock 只有 count，没有预占、在途、可用。这里故意不加 (product_id, warehouse_id) 唯一约束，和实体上没有唯一约束一致。
+-- erp_stock：count 现存量、reserved_count 预占、in_transit_count 在途。可用量不落库，available = count - reserved_count。
+-- 唯一约束 (product_id, warehouse_id, tenant_id, deleted) 防止同一租户产品+仓库并发插入两行。
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS `erp_account`;
@@ -273,6 +274,7 @@ DROP TABLE IF EXISTS `erp_purchase_order_items`;
 CREATE TABLE `erp_purchase_order_items` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
   `order_id` bigint NULL DEFAULT NULL,
+  `warehouse_id` bigint NULL DEFAULT NULL,
   `product_id` bigint NULL DEFAULT NULL,
   `product_unit_id` bigint NULL DEFAULT NULL,
   `product_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
@@ -377,6 +379,7 @@ DROP TABLE IF EXISTS `erp_sale_order_items`;
 CREATE TABLE `erp_sale_order_items` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
   `order_id` bigint NULL DEFAULT NULL,
+  `warehouse_id` bigint NULL DEFAULT NULL,
   `product_id` bigint NULL DEFAULT NULL,
   `product_unit_id` bigint NULL DEFAULT NULL,
   `product_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
@@ -508,6 +511,8 @@ CREATE TABLE `erp_stock` (
   `product_id` bigint NULL DEFAULT NULL,
   `warehouse_id` bigint NULL DEFAULT NULL,
   `count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `reserved_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `in_transit_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -515,7 +520,7 @@ CREATE TABLE `erp_stock` (
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`) USING BTREE,
-  KEY `idx_erp_stock_product_warehouse` (`product_id`, `warehouse_id`) USING BTREE
+  UNIQUE KEY `uk_erp_stock_product_warehouse` (`product_id`, `warehouse_id`, `tenant_id`, `deleted`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `erp_stock_check`;

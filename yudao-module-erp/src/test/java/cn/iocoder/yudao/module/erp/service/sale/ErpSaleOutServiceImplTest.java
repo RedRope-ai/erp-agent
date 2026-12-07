@@ -2,18 +2,29 @@ package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -28,6 +39,14 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
 
     @Mock
     private ErpSaleOutMapper saleOutMapper;
+    @Mock
+    private ErpSaleOutItemMapper saleOutItemMapper;
+    @Mock
+    private ErpSaleOrderService saleOrderService;
+    @Mock
+    private ErpStockService stockService;
+    @Mock
+    private ErpStockRecordService stockRecordService;
 
     @Test
     public void testUpdateSaleInReceiptPrice_sameValueDifferentScale() {
@@ -66,6 +85,73 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> saleOutService.updateSaleInReceiptPrice(1L, new BigDecimal("10.01")),
                 SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED, new BigDecimal("10.01"), new BigDecimal("10.00"));
         verify(saleOutMapper, never()).updateById(any(ErpSaleOutDO.class));
+    }
+
+    @Test
+    public void testUpdateSaleOutStatus_approveShipsFromReserved() {
+        mockSaleOutStatusChange(ErpAuditStatus.PROCESS.getStatus());
+
+        saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).shipFromReserved(100L, 2L, new BigDecimal("3"));
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
+        assertEquals(ErpStockRecordBizTypeEnum.SALE_OUT.getType(), captor.getValue().getBizType());
+        assertEquals(new BigDecimal("-3"), captor.getValue().getCount());
+        verify(saleOrderService).updateSaleOrderOutCount(eq(9L), any());
+    }
+
+    @Test
+    public void testUpdateSaleOutStatus_processUnshipsToReserved() {
+        mockSaleOutStatusChange(ErpAuditStatus.APPROVE.getStatus());
+
+        saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+
+        verify(stockService).unshipToReserved(100L, 2L, new BigDecimal("3"));
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
+        assertEquals(ErpStockRecordBizTypeEnum.SALE_OUT_CANCEL.getType(), captor.getValue().getBizType());
+        assertEquals(new BigDecimal("3"), captor.getValue().getCount());
+    }
+
+    @Test
+    public void testUpdateSaleOrderOutCount_unapprovedOutsAreNotCounted() {
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setOrderId(9L).setNo("CK001")
+                .setReceiptPrice(BigDecimal.ZERO));
+        when(saleOutMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(List.of(
+                new ErpSaleOutItemDO().setId(11L).setOutId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(saleOutMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(Collections.emptyList());
+        when(saleOutMapper.selectListByOrderId(9L)).thenReturn(List.of(new ErpSaleOutDO().setId(1L)));
+        when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(Collections.emptyList()))
+                .thenReturn(Collections.emptyMap());
+        when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(List.of(1L)))
+                .thenReturn(Map.of(10L, new BigDecimal("3")));
+        when(saleOrderService.getSaleOrderItemListByOrderId(9L)).thenReturn(Collections.emptyList());
+
+        saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(saleOrderService).updateSaleOrderOutCount(9L, Collections.emptyMap());
+    }
+
+    private void mockSaleOutStatusChange(Integer currentStatus) {
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
+                .setStatus(currentStatus).setOrderId(9L).setNo("CK001")
+                .setReceiptPrice(BigDecimal.ZERO));
+        when(saleOutMapper.updateByIdAndStatus(eq(1L), eq(currentStatus), any())).thenReturn(1);
+        when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(List.of(
+                new ErpSaleOutItemDO().setId(11L).setOutId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(saleOutMapper.selectListByOrderIdAndStatus(eq(9L), any()))
+                .thenReturn(Collections.emptyList());
+        when(saleOutMapper.selectListByOrderId(9L)).thenReturn(Collections.emptyList());
+        when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(any()))
+                .thenReturn(Collections.emptyMap());
+        when(saleOrderService.getSaleOrderItemListByOrderId(9L)).thenReturn(Collections.emptyList());
     }
 
 }

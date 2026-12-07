@@ -1,0 +1,91 @@
+package cn.iocoder.yudao.module.erp.service.purchase;
+
+import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link ErpPurchaseInServiceImpl} 的单元测试类
+ */
+public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
+
+    @InjectMocks
+    private ErpPurchaseInServiceImpl purchaseInService;
+
+    @Mock
+    private ErpPurchaseInMapper purchaseInMapper;
+    @Mock
+    private ErpPurchaseInItemMapper purchaseInItemMapper;
+    @Mock
+    private ErpPurchaseOrderService purchaseOrderService;
+    @Mock
+    private ErpStockService stockService;
+    @Mock
+    private ErpStockRecordService stockRecordService;
+
+    @Test
+    public void testUpdatePurchaseInStatus_approveReceivesFromInTransit() {
+        mockPurchaseInStatusChange(ErpAuditStatus.PROCESS.getStatus());
+
+        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"));
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
+        assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN.getType(), captor.getValue().getBizType());
+        assertEquals(new BigDecimal("3"), captor.getValue().getCount());
+        verify(purchaseOrderService).updatePurchaseOrderInCount(eq(9L), any());
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_processUnreceivesToInTransit() {
+        mockPurchaseInStatusChange(ErpAuditStatus.APPROVE.getStatus());
+
+        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+
+        verify(stockService).unreceiveToInTransit(100L, 2L, new BigDecimal("3"));
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
+        assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType(), captor.getValue().getBizType());
+        assertEquals(new BigDecimal("-3"), captor.getValue().getCount());
+    }
+
+    private void mockPurchaseInStatusChange(Integer currentStatus) {
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setStatus(currentStatus).setOrderId(9L).setNo("CGRK001")
+                .setPaymentPrice(BigDecimal.ZERO));
+        when(purchaseInMapper.updateByIdAndStatus(eq(1L), eq(currentStatus), any())).thenReturn(1);
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(purchaseInMapper.selectListByOrderIdAndStatus(eq(9L), any()))
+                .thenReturn(Collections.emptyList());
+        when(purchaseInMapper.selectListByOrderId(9L)).thenReturn(Collections.emptyList());
+        when(purchaseInItemMapper.selectOrderItemCountSumMapByInIds(any()))
+                .thenReturn(Collections.emptyMap());
+        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(9L))
+                .thenReturn(Collections.emptyList());
+    }
+
+}

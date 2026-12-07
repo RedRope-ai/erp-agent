@@ -16,6 +16,8 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -60,6 +62,10 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private ErpStockService stockService;
+    @Resource
+    private ErpWarehouseService warehouseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -160,10 +166,30 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         if (updateCount == 0) {
             throw exception(approve ? SALE_ORDER_APPROVE_FAIL : SALE_ORDER_PROCESS_FAIL);
         }
+
+        // 3. 预占 / 释放预占。历史空仓库行跳过。
+        List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(id);
+        items.forEach(item -> {
+            if (item.getWarehouseId() == null) {
+                return;
+            }
+            BigDecimal remain = nvl(item.getCount()).subtract(nvl(item.getOutCount()));
+            if (approve) {
+                stockService.reserve(item.getProductId(), item.getWarehouseId(), remain);
+            } else {
+                stockService.unreserve(item.getProductId(), item.getWarehouseId(), remain);
+            }
+        });
     }
 
     private List<ErpSaleOrderItemDO> validateSaleOrderItems(List<ErpSaleOrderSaveReqVO.Item> list) {
-        // 1. 校验产品存在
+        // 1. 校验产品、仓库
+        list.forEach(item -> {
+            if (item.getWarehouseId() == null) {
+                throw exception(SALE_ORDER_ITEM_WAREHOUSE_REQUIRED);
+            }
+        });
+        warehouseService.validWarehouseList(convertSet(list, ErpSaleOrderSaveReqVO.Item::getWarehouseId));
         List<ErpProductDO> productList = productService.validProductList(
                 convertSet(list, ErpSaleOrderSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
@@ -307,6 +333,10 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Override
     public Long getSaleOrderItemCountByProductId(Long productId) {
         return saleOrderItemMapper.selectCount(ErpSaleOrderItemDO::getProductId, productId);
+    }
+
+    private static BigDecimal nvl(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 
 }

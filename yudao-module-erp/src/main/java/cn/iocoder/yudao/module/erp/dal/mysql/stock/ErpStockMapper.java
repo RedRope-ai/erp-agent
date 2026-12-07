@@ -39,14 +39,81 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id);
         if (count.compareTo(BigDecimal.ZERO) > 0) {
-            updateWrapper.setSql("count = count + " + count);
+            updateWrapper.setSql("count = count + " + count.toPlainString());
         } else if (count.compareTo(BigDecimal.ZERO) < 0) {
             if (!negativeEnable) {
-                updateWrapper.ge(ErpStockDO::getCount, count.abs());
+                // 出库类只看可用量，避免击穿预占
+                updateWrapper.apply("count - IFNULL(reserved_count, 0) >= {0}", count.abs());
             }
-            updateWrapper.setSql("count = count - " + count.abs());
+            updateWrapper.setSql("count = count - " + count.abs().toPlainString());
         }
         return update(null, updateWrapper);
+    }
+
+    default int increaseReservedCount(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .apply("count - IFNULL(reserved_count, 0) >= {0}", count)
+                .setSql("reserved_count = reserved_count + " + count.toPlainString()));
+    }
+
+    default int decreaseReservedCount(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .ge(ErpStockDO::getReservedCount, count)
+                .setSql("reserved_count = reserved_count - " + count.toPlainString()));
+    }
+
+    default int increaseInTransitCount(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .setSql("in_transit_count = in_transit_count + " + count.toPlainString()));
+    }
+
+    default int decreaseInTransitCount(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .ge(ErpStockDO::getInTransitCount, count)
+                .setSql("in_transit_count = in_transit_count - " + count.toPlainString()));
+    }
+
+    default int updateShipFromReserved(Long id, BigDecimal count, boolean negativeEnable) {
+        LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .ge(ErpStockDO::getReservedCount, count);
+        if (!negativeEnable) {
+            updateWrapper.ge(ErpStockDO::getCount, count);
+        }
+        return update(null, updateWrapper.setSql(
+                "reserved_count = reserved_count - " + count.toPlainString()
+                        + ", count = count - " + count.toPlainString()));
+    }
+
+    default int updateUnshipToReserved(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .setSql("reserved_count = reserved_count + " + count.toPlainString()
+                        + ", count = count + " + count.toPlainString()));
+    }
+
+    default int updateReceiveFromInTransit(Long id, BigDecimal count) {
+        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .ge(ErpStockDO::getInTransitCount, count)
+                .setSql("in_transit_count = in_transit_count - " + count.toPlainString()
+                        + ", count = count + " + count.toPlainString()));
+    }
+
+    default int updateUnreceiveToInTransit(Long id, BigDecimal count, boolean negativeEnable) {
+        LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
+                .eq(ErpStockDO::getId, id)
+                .ge(ErpStockDO::getCount, count);
+        if (!negativeEnable) {
+            updateWrapper.apply("count - IFNULL(reserved_count, 0) >= {0}", count);
+        }
+        return update(null, updateWrapper.setSql(
+                "in_transit_count = in_transit_count + " + count.toPlainString()
+                        + ", count = count - " + count.toPlainString()));
     }
 
     default BigDecimal selectSumByProductId(Long productId) {

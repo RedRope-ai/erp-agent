@@ -8,8 +8,14 @@ export interface StockVO {
   productId: number
   // 仓库编号
   warehouseId: number
-  // 库存数量
+  // 现存量
   count: number
+  // 预占数量
+  reservedCount: number
+  // 在途数量
+  inTransitCount: number
+  // 可用量
+  available: number
 }
 
 // ERP 产品库存 API
