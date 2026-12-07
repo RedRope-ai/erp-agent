@@ -234,6 +234,7 @@ const onChangeWarehouse = (_warehouseId, row) => {
 const onChangeProduct = (productId, row) => {
   const product = productList.value.find((item) => item.id === productId)
   if (product) {
+    row.productUnitId = product.unitId
     row.productUnitName = product.unitName
     row.productBarCode = product.barCode
     row.productPrice = product.minPrice

@@ -288,6 +288,7 @@ const handleAdd = () => {
     id: undefined,
     productId: undefined,
     warehouseId: defaultWarehouse.value?.id,
+    productUnitId: undefined, // 产品单位编号
     productUnitName: undefined, // 产品单位
     productBarCode: undefined, // 产品条码
     productPrice: undefined,
@@ -311,6 +312,7 @@ const handleDelete = (index: number) => {
 const onChangeProduct = (productId, row) => {
   const product = productList.value.find((item) => item.id === productId)
   if (product) {
+    row.productUnitId = product.unitId
     row.productUnitName = product.unitName
     row.productBarCode = product.barCode
     row.productPrice = product.salePrice
