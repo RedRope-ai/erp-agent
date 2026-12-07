@@ -27,13 +27,15 @@
 
 ### 1. 数据库准备
 
-创建库 `ruoyi-vue-pro`，按顺序导入：
+创建库 `ruoyi-vue-pro`（字符集 `utf8mb4`），按顺序导入：
 
-1. `sql/mysql/ruoyi-vue-pro.sql`
-2. `sql/mysql/erp-phase0-menu-scope.sql`
-3. `sql/mysql/erp-phase1-stock-three-qty.sql`
+1. `sql/mysql/ruoyi-vue-pro.sql` — 框架基础表
+2. `sql/mysql/erp-schema-from-do.sql` — ERP 模块表，已包含库存三量字段
+3. `sql/mysql/erp-phase0-menu-scope.sql` — ERP 菜单与权限
 
-已有库升级时只需执行阶段 SQL。连接信息见 `yudao-server/src/main/resources/application-local.yaml`。
+`sql/mysql/erp-phase1-stock-three-qty.sql` 是阶段 1 的增量脚本，三量字段已并入 `erp-schema-from-do.sql`，**新建库时不要执行**，否则会报字段已存在。
+
+已有库升级时只需执行对应阶段的增量 SQL。连接信息见 `yudao-server/src/main/resources/application-local.yaml`。
 
 启动 Redis（默认 `127.0.0.1:6379`）。
 
