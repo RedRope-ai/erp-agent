@@ -118,4 +118,9 @@ public class ErpSaleOrderDO extends BaseDO {
      */
     private BigDecimal returnCount;
 
+    /**
+     * 关单数量
+     */
+    private BigDecimal closedCount;
+
 }

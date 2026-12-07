@@ -210,6 +210,7 @@ CREATE TABLE `erp_purchase_in` (
   `other_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `file_url` varchar(1024) NULL DEFAULT NULL,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `audit_reason` varchar(512) NULL DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -233,6 +234,9 @@ CREATE TABLE `erp_purchase_in_items` (
   `tax_percent` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `tax_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `batch_no` varchar(64) NULL DEFAULT NULL,
+  `serial_nos` varchar(2048) NULL DEFAULT NULL,
+  `batch_allocations` varchar(2048) NULL DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -261,6 +265,7 @@ CREATE TABLE `erp_purchase_order` (
   `remark` varchar(1024) NULL DEFAULT NULL,
   `in_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `return_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `closed_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -285,6 +290,7 @@ CREATE TABLE `erp_purchase_order_items` (
   `remark` varchar(1024) NULL DEFAULT NULL,
   `in_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `return_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `closed_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -366,6 +372,7 @@ CREATE TABLE `erp_sale_order` (
   `remark` varchar(1024) NULL DEFAULT NULL,
   `out_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `return_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `closed_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -390,6 +397,7 @@ CREATE TABLE `erp_sale_order_items` (
   `remark` varchar(1024) NULL DEFAULT NULL,
   `out_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `return_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `closed_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -420,6 +428,7 @@ CREATE TABLE `erp_sale_out` (
   `other_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `file_url` varchar(1024) NULL DEFAULT NULL,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `audit_reason` varchar(512) NULL DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -443,6 +452,9 @@ CREATE TABLE `erp_sale_out_items` (
   `tax_percent` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `tax_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `batch_no` varchar(64) NULL DEFAULT NULL,
+  `serial_nos` varchar(2048) NULL DEFAULT NULL,
+  `batch_allocations` varchar(2048) NULL DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -684,6 +696,44 @@ CREATE TABLE `erp_stock_out_item` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `erp_stock_batch`;
+CREATE TABLE `erp_stock_batch` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `product_id` bigint NOT NULL COMMENT '产品编号',
+  `warehouse_id` bigint NOT NULL COMMENT '仓库编号',
+  `batch_no` varchar(64) NOT NULL COMMENT '批次号',
+  `count` decimal(24,6) NOT NULL DEFAULT 0.000000 COMMENT '批次现存量',
+  `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_erp_stock_batch` (`tenant_id`, `product_id`, `warehouse_id`, `batch_no`, `deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ERP 库存批次';
+
+DROP TABLE IF EXISTS `erp_serial_number`;
+CREATE TABLE `erp_serial_number` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `serial_no` varchar(128) NOT NULL COMMENT '序列号',
+  `product_id` bigint NOT NULL COMMENT '产品编号',
+  `warehouse_id` bigint NULL DEFAULT NULL COMMENT '仓库编号',
+  `batch_no` varchar(64) NULL DEFAULT NULL COMMENT '批次号',
+  `status` int NOT NULL COMMENT '状态：10在库 20预占 30已售 40已退',
+  `biz_type` int NULL DEFAULT NULL COMMENT '最近业务类型',
+  `biz_id` bigint NULL DEFAULT NULL COMMENT '最近业务编号',
+  `biz_item_id` bigint NULL DEFAULT NULL COMMENT '最近业务项编号',
+  `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_erp_serial_number` (`tenant_id`, `product_id`, `serial_no`, `deleted`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ERP 序列号';
+
 DROP TABLE IF EXISTS `erp_stock_record`;
 CREATE TABLE `erp_stock_record` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
@@ -695,6 +745,7 @@ CREATE TABLE `erp_stock_record` (
   `biz_id` bigint NULL DEFAULT NULL,
   `biz_item_id` bigint NULL DEFAULT NULL,
   `biz_no` varchar(64) NULL DEFAULT NULL,
+  `batch_no` varchar(64) NULL DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',

@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
@@ -19,9 +21,12 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -43,6 +48,10 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockService stockService;
     @Mock
     private ErpStockRecordService stockRecordService;
+    @Mock
+    private ErpStockBatchService stockBatchService;
+    @Mock
+    private ErpSerialNumberService serialNumberService;
 
     @Test
     public void testUpdatePurchaseInStatus_approveReceivesFromInTransit() {
@@ -62,13 +71,24 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdatePurchaseInStatus_processUnreceivesToInTransit() {
         mockPurchaseInStatusChange(ErpAuditStatus.APPROVE.getStatus());
 
-        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "测试反审");
 
         verify(stockService).unreceiveToInTransit(100L, 2L, new BigDecimal("3"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType(), captor.getValue().getBizType());
         assertEquals(new BigDecimal("-3"), captor.getValue().getCount());
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_processWithoutReason() {
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus()).setOrderId(9L).setNo("CGRK001")
+                .setPaymentPrice(BigDecimal.ZERO));
+
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus()),
+                PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED);
+        verify(stockService, never()).unreceiveToInTransit(any(), any(), any());
     }
 
     private void mockPurchaseInStatusChange(Integer currentStatus) {

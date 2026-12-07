@@ -19,6 +19,7 @@ export interface SaleOrderVO {
   fileUrl: string // 附件地址
   outCount?: number // 销售出库数量
   returnCount?: number // 销售退货数量
+  closedCount?: number // 关单数量
   items: SaleOrderItemVO[] // 订单项
 }
 
@@ -36,6 +37,7 @@ export interface SaleOrderItemVO {
   totalCount?: number
   outCount?: number
   returnCount?: number
+  closedCount?: number
   totalProductPrice?: number
   taxPercent?: number
   taxPrice?: number
@@ -75,6 +77,11 @@ export const SaleOrderApi = {
         status
       }
     })
+  },
+
+  // 关单，关闭剩余数量并释放预占
+  closeSaleOrder: async (id: number) => {
+    return await request.put({ url: `/erp/sale-order/close`, params: { id } })
   },
 
   // 删除销售订单

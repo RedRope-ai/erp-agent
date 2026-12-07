@@ -79,8 +79,9 @@ public class ErpSaleOutController {
     @Operation(summary = "更新销售出库的状态")
     @PreAuthorize("@ss.hasPermission('erp:sale-out:update-status')")
     public CommonResult<Boolean> updateSaleOutStatus(@RequestParam("id") Long id,
-                                                      @RequestParam("status") Integer status) {
-        saleOutService.updateSaleOutStatus(id, status);
+                                                      @RequestParam("status") Integer status,
+                                                      @RequestParam(value = "reason", required = false) String reason) {
+        saleOutService.updateSaleOutStatus(id, status, reason);
         return success(true);
     }
 

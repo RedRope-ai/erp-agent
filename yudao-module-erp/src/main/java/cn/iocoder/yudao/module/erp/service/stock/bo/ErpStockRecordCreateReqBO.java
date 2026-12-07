@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.erp.service.stock.bo;
 
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -14,7 +13,6 @@ import java.math.BigDecimal;
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class ErpStockRecordCreateReqBO {
 
     /**
@@ -55,5 +53,20 @@ public class ErpStockRecordCreateReqBO {
      */
     @NotNull(message = "业务单号不能为空")
     private String bizNo;
+    /**
+     * 批次号
+     */
+    private String batchNo;
+
+    public ErpStockRecordCreateReqBO(Long productId, Long warehouseId, BigDecimal count,
+                                     Integer bizType, Long bizId, Long bizItemId, String bizNo) {
+        this.productId = productId;
+        this.warehouseId = warehouseId;
+        this.count = count;
+        this.bizType = bizType;
+        this.bizId = bizId;
+        this.bizItemId = bizItemId;
+        this.bizNo = bizNo;
+    }
 
 }

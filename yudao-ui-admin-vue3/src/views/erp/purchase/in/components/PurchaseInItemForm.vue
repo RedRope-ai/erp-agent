@@ -86,6 +86,32 @@
           </el-form-item>
         </template>
       </el-table-column>
+      <el-table-column
+        label="已关"
+        fixed="right"
+        min-width="80"
+        v-if="formData[0]?.closedCount != null"
+      >
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input disabled v-model="row.closedCount" :formatter="erpCountInputFormatter" />
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column label="批次" min-width="140">
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input v-model="row.batchNo" placeholder="可选，填写则记批次账" />
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column label="序列号" min-width="160">
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input v-model="row.serialNos" placeholder="逗号分隔，可选" />
+          </el-form-item>
+        </template>
+      </el-table-column>
       <el-table-column label="数量" prop="count" fixed="right" min-width="140">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.count`" :rules="formRules.count" class="mb-0px!">

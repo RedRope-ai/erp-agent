@@ -92,5 +92,17 @@ public class ErpSaleOutItemDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 批次号；空则出库 FIFO
+     */
+    private String batchNo;
+    /**
+     * 序列号，逗号分隔
+     */
+    private String serialNos;
+    /**
+     * 审核时实际扣减的批次明细 JSON
+     */
+    private String batchAllocations;
 
 }

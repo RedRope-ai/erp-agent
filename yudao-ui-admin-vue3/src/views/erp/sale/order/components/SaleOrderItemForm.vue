@@ -75,6 +75,43 @@
           </el-form-item>
         </template>
       </el-table-column>
+      <el-table-column
+        label="已出库"
+        min-width="80"
+        v-if="formData[0]?.outCount != null"
+      >
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input disabled v-model="row.outCount" :formatter="erpCountInputFormatter" />
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="已关"
+        min-width="80"
+        v-if="formData[0]?.closedCount != null"
+      >
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input disabled v-model="row.closedCount" :formatter="erpCountInputFormatter" />
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column
+        label="剩余"
+        min-width="80"
+        v-if="formData[0]?.outCount != null"
+      >
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input
+              disabled
+              :model-value="(row.count ?? 0) - (row.outCount ?? 0) - (row.closedCount ?? 0)"
+              :formatter="erpCountInputFormatter"
+            />
+          </el-form-item>
+        </template>
+      </el-table-column>
       <el-table-column label="数量" prop="count" fixed="right" min-width="140">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.count`" :rules="formRules.count" class="mb-0px!">

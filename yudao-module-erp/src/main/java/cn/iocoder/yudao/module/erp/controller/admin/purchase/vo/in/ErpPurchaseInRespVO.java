@@ -128,6 +128,12 @@ public class ErpPurchaseInRespVO {
         @Schema(description = "备注", example = "随便")
         private String remark;
 
+        @Schema(description = "批次号")
+        private String batchNo;
+
+        @Schema(description = "序列号，逗号分隔")
+        private String serialNos;
+
         // ========== 关联字段 ==========
 
         @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "巧克力")

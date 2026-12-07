@@ -43,6 +43,16 @@ public interface ErpSaleOrderService {
     void updateSaleOrderStatus(Long id, Integer status);
 
     /**
+     * 关单：关闭全部行剩余数量并释放预占
+     */
+    void closeSaleOrder(Long id);
+
+    /**
+     * 关单：关闭指定行剩余数量并释放预占
+     */
+    void closeSaleOrderItem(Long id, Long itemId);
+
+    /**
      * 更新销售订单的出库数量
      *
      * @param id 编号

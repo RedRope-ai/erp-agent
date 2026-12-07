@@ -92,6 +92,23 @@ public class ErpSaleOrderController {
         return success(true);
     }
 
+    @PutMapping("/close")
+    @Operation(summary = "关单，关闭剩余数量并释放预占")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update-status')")
+    public CommonResult<Boolean> closeSaleOrder(@RequestParam("id") Long id) {
+        saleOrderService.closeSaleOrder(id);
+        return success(true);
+    }
+
+    @PutMapping("/close-item")
+    @Operation(summary = "关闭指定订单行剩余数量")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update-status')")
+    public CommonResult<Boolean> closeSaleOrderItem(@RequestParam("id") Long id,
+                                                    @RequestParam("itemId") Long itemId) {
+        saleOrderService.closeSaleOrderItem(id, itemId);
+        return success(true);
+    }
+
     @DeleteMapping("/delete")
     @Operation(summary = "删除销售订单")
     @Parameter(name = "ids", description = "编号数组", required = true)

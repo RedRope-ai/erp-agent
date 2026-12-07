@@ -79,8 +79,9 @@ public class ErpPurchaseInController {
     @Operation(summary = "更新采购入库的状态")
     @PreAuthorize("@ss.hasPermission('erp:purchase-in:update-status')")
     public CommonResult<Boolean> updatePurchaseInStatus(@RequestParam("id") Long id,
-                                                      @RequestParam("status") Integer status) {
-        purchaseInService.updatePurchaseInStatus(id, status);
+                                                      @RequestParam("status") Integer status,
+                                                      @RequestParam(value = "reason", required = false) String reason) {
+        purchaseInService.updatePurchaseInStatus(id, status, reason);
         return success(true);
     }
 

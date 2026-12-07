@@ -35,12 +35,13 @@ export const SaleOutApi = {
   },
 
   // 更新销售出库的状态
-  updateSaleOutStatus: async (id: number, status: number) => {
+  updateSaleOutStatus: async (id: number, status: number, reason?: string) => {
     return await request.put({
       url: `/erp/sale-out/update-status`,
       params: {
         id,
-        status
+        status,
+        reason
       }
     })
   },

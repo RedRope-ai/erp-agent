@@ -42,6 +42,13 @@ public interface ErpPurchaseInService {
     void updatePurchaseInStatus(Long id, Integer status);
 
     /**
+     * 更新采购入库的状态
+     *
+     * @param reason 反审原因，反审时必填
+     */
+    void updatePurchaseInStatus(Long id, Integer status, String reason);
+
+    /**
      * 更新采购入库的付款金额
      *
      * @param id 编号

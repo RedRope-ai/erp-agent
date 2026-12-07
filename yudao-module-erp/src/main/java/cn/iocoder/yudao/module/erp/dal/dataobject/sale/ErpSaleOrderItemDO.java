@@ -96,4 +96,9 @@ public class ErpSaleOrderItemDO extends BaseDO {
      */
     private BigDecimal returnCount;
 
+    /**
+     * 关单数量（不再执行）
+     */
+    private BigDecimal closedCount;
+
 }

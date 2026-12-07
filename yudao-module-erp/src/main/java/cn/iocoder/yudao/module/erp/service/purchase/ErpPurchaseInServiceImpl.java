@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -19,9 +20,13 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -69,6 +74,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockService stockService;
+    @Resource
+    private ErpStockBatchService stockBatchService;
+    @Resource
+    private ErpSerialNumberService serialNumberService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -161,9 +170,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         List<ErpPurchaseOrderItemDO> orderItems = purchaseOrderService.getPurchaseOrderItemListByOrderId(orderId);
         for (ErpPurchaseOrderItemDO item : orderItems) {
             BigDecimal allCount = allCountMap.getOrDefault(item.getId(), BigDecimal.ZERO);
-            if (allCount.compareTo(item.getCount()) > 0) {
+            BigDecimal maxAllow = ErpOrderQtyUtils.maxAllowIn(item);
+            if (allCount.compareTo(maxAllow) > 0) {
                 throw exception(PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED,
-                        productService.getProduct(item.getProductId()).getName(), item.getCount());
+                        productService.getProduct(item.getProductId()).getName(), maxAllow);
             }
         }
 
@@ -174,6 +184,12 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updatePurchaseInStatus(Long id, Integer status) {
+        updatePurchaseInStatus(id, status, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updatePurchaseInStatus(Long id, Integer status, String reason) {
         boolean approve = ErpAuditStatus.APPROVE.getStatus().equals(status);
         // 1.1 校验存在
         ErpPurchaseInDO purchaseIn = validatePurchaseInExists(id);
@@ -185,10 +201,17 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (!approve && purchaseIn.getPaymentPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_IN_PROCESS_FAIL_EXISTS_PAYMENT);
         }
+        // 1.4 反审必须填写原因
+        if (!approve && StrUtil.isBlank(reason)) {
+            throw exception(PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED);
+        }
 
         // 2. 更新状态
-        int updateCount = purchaseInMapper.updateByIdAndStatus(id, purchaseIn.getStatus(),
-                new ErpPurchaseInDO().setStatus(status));
+        ErpPurchaseInDO updateObj = new ErpPurchaseInDO().setStatus(status);
+        if (!approve) {
+            updateObj.setAuditReason(reason.trim());
+        }
+        int updateCount = purchaseInMapper.updateByIdAndStatus(id, purchaseIn.getStatus(), updateObj);
         if (updateCount == 0) {
             throw exception(approve ? PURCHASE_IN_APPROVE_FAIL : PURCHASE_IN_PROCESS_FAIL);
         }
@@ -204,6 +227,26 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             ErpPurchaseOrderItemDO orderItem = orderItemMap.get(purchaseInItem.getOrderItemId());
             boolean fromInTransit = orderItem == null || orderItem.getWarehouseId() != null;
             BigDecimal count = approve ? purchaseInItem.getCount() : purchaseInItem.getCount().negate();
+            List<ErpStockBatchAllocation> allocations;
+            if (approve) {
+                allocations = stockBatchService.increaseOnInbound(purchaseInItem.getProductId(),
+                        purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), purchaseInItem.getBatchNo());
+                purchaseInItemMapper.updateById(new ErpPurchaseInItemDO().setId(purchaseInItem.getId())
+                        .setBatchAllocations(ErpStockBatchAllocation.toJson(allocations)));
+                serialNumberService.inbound(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
+                        purchaseInItem.getBatchNo(), purchaseInItem.getSerialNos(), purchaseInItem.getCount(),
+                        bizType, purchaseInItem.getInId(), purchaseInItem.getId());
+            } else {
+                allocations = ErpStockBatchAllocation.parse(purchaseInItem.getBatchAllocations());
+                stockBatchService.rollback(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
+                        allocations, true);
+            }
+            String recordBatchNo = StrUtil.blankToDefault(purchaseInItem.getBatchNo(),
+                    ErpStockBatchAllocation.joinBatchNos(allocations));
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
+                    purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
+                    bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo());
+            recordBO.setBatchNo(recordBatchNo);
             if (fromInTransit) {
                 if (approve) {
                     stockService.receiveFromInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
@@ -212,15 +255,14 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                     stockService.unreceiveToInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
                             purchaseInItem.getCount());
                 }
-                stockRecordService.createStockRecordAfterStockUpdated(new ErpStockRecordCreateReqBO(
-                        purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
-                        bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+                stockRecordService.createStockRecordAfterStockUpdated(recordBO);
             } else {
-                stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
-                        purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
-                        bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo()));
+                stockRecordService.createStockRecord(recordBO);
             }
         });
+        if (!approve) {
+            serialNumberService.unInbound(ErpStockRecordBizTypeEnum.PURCHASE_IN.getType(), id);
+        }
 
         // 4. 更新采购订单的入库数量
         updatePurchaseOrderInCount(purchaseIn.getOrderId());

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,6 +152,51 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.PROCESS.getStatus());
 
         verify(stockService).unreserve(100L, 2L, new BigDecimal("5"));
+    }
+
+    @Test
+    public void testCloseSaleOrder_unreservesRemain() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setOutCount(new BigDecimal("3")).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setId(10L).setOrderId(1L).setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("10")).setOutCount(new BigDecimal("3")).setClosedCount(BigDecimal.ZERO)));
+
+        saleOrderService.closeSaleOrder(1L);
+
+        verify(stockService).unreserve(100L, 2L, new BigDecimal("7"));
+        ArgumentCaptor<ErpSaleOrderItemDO> itemCaptor = ArgumentCaptor.forClass(ErpSaleOrderItemDO.class);
+        verify(saleOrderItemMapper).updateById(itemCaptor.capture());
+        assertEquals(new BigDecimal("7"), itemCaptor.getValue().getClosedCount());
+        ArgumentCaptor<ErpSaleOrderDO> orderCaptor = ArgumentCaptor.forClass(ErpSaleOrderDO.class);
+        verify(saleOrderMapper).updateById(orderCaptor.capture());
+        assertEquals(new BigDecimal("7"), orderCaptor.getValue().getClosedCount());
+    }
+
+    @Test
+    public void testCloseSaleOrder_noRemain() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setOutCount(new BigDecimal("10")).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("10")).setOutCount(new BigDecimal("10")).setClosedCount(BigDecimal.ZERO)));
+
+        assertServiceException(() -> saleOrderService.closeSaleOrder(1L), SALE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        verify(stockService, never()).unreserve(any(), any(), any());
+    }
+
+    @Test
+    public void testUpdateSaleOrderOutCount_exceedAfterClose() {
+        ErpSaleOrderItemDO item = new ErpSaleOrderItemDO().setId(10L).setProductId(100L)
+                .setCount(new BigDecimal("5")).setOutCount(new BigDecimal("1")).setClosedCount(new BigDecimal("2"));
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(item));
+        when(productService.getProduct(100L)).thenReturn(new ErpProductDO().setId(100L).setName("商品"));
+
+        assertServiceException(() -> saleOrderService.updateSaleOrderOutCount(1L,
+                Map.of(10L, new BigDecimal("4"))), SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED, "商品", new BigDecimal("3"));
+        verify(saleOrderItemMapper, never()).updateById(any(ErpSaleOrderItemDO.class));
     }
 
 }

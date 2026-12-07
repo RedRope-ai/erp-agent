@@ -26,6 +26,8 @@ public interface ErrorCodeConstants {
 ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_009, "采购订单项({})超过最大允许退货数量({})");
     ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_101_010, "反审核失败，已存在对应的采购退货单");
     ErrorCode PURCHASE_ORDER_ITEM_WAREHOUSE_REQUIRED = new ErrorCode(1_030_101_011, "采购订单项仓库不能为空");
+    ErrorCode PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_030_101_012, "关单失败，没有可关闭的剩余数量");
+    ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_030_101_013, "反审核失败，订单已关单");
 
     // ========== ERP 采购入库（1-030-102-000） ==========
     ErrorCode PURCHASE_IN_NOT_EXISTS = new ErrorCode(1_030_102_000, "采购入库单不存在");
@@ -38,6 +40,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_IN_FAIL_PAYMENT_PRICE_EXCEED = new ErrorCode(1_030_102_007, "付款金额({})超过采购入库单总金额({})");
     ErrorCode PURCHASE_IN_PROCESS_FAIL_EXISTS_PAYMENT = new ErrorCode(1_030_102_008, "反审核失败，已存在对应的付款单");
     ErrorCode PURCHASE_IN_ITEM_WAREHOUSE_NOT_MATCH = new ErrorCode(1_030_102_009, "采购入库仓库必须与采购订单项仓库一致，禁止改仓");
+    ErrorCode PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_030_102_010, "反审核失败，必须填写原因");
 
     // ========== ERP 采购退货（1-030-103-000） ==========
     ErrorCode PURCHASE_RETURN_NOT_EXISTS = new ErrorCode(1_030_103_000, "采购退货单不存在");
@@ -67,6 +70,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_ORDER_ITEM_RETURN_FAIL_OUT_EXCEED = new ErrorCode(1_020_201_009, "销售订单项({})超过最大允许退货数量({})");
     ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_020_201_010, "反审核失败，已存在对应的销售退货单");
     ErrorCode SALE_ORDER_ITEM_WAREHOUSE_REQUIRED = new ErrorCode(1_020_201_011, "销售订单项仓库不能为空");
+    ErrorCode SALE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_020_201_012, "关单失败，没有可关闭的剩余数量");
+    ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_020_201_013, "反审核失败，订单已关单");
 
     // ========== ERP 销售出库（1-030-202-000） ==========
     ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_020_202_000, "销售出库单不存在");
@@ -79,6 +84,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED = new ErrorCode(1_020_202_007, "收款金额({})超过销售出库单总金额({})");
     ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT = new ErrorCode(1_020_202_008, "反审核失败，已存在对应的收款单");
     ErrorCode SALE_OUT_ITEM_WAREHOUSE_NOT_MATCH = new ErrorCode(1_020_202_009, "销售出库仓库必须与销售订单项仓库一致，禁止改仓");
+    ErrorCode SALE_OUT_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_020_202_010, "反审核失败，必须填写原因");
 
     // ========== ERP 销售退货（1-030-203-000） ==========
     ErrorCode SALE_RETURN_NOT_EXISTS = new ErrorCode(1_020_203_000, "销售退货单不存在");
@@ -132,6 +138,13 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode STOCK_COUNT_NEGATIVE2 = new ErrorCode(1_030_404_001, "操作失败，产品({})所在仓库({})的库存不足");
     ErrorCode STOCK_RESERVED_NOT_ENOUGH = new ErrorCode(1_030_404_002, "操作失败，产品({})所在仓库({})的预占不足");
     ErrorCode STOCK_IN_TRANSIT_NOT_ENOUGH = new ErrorCode(1_030_404_003, "操作失败，产品({})所在仓库({})的在途不足");
+    ErrorCode STOCK_BATCH_NOT_ENOUGH = new ErrorCode(1_030_404_004, "操作失败，产品({})所在仓库({})的批次库存不足");
+    ErrorCode SERIAL_NUMBER_DUPLICATE = new ErrorCode(1_030_404_005, "序列号({})已存在");
+    ErrorCode SERIAL_NUMBER_NOT_IN_STOCK = new ErrorCode(1_030_404_006, "序列号({})不在库，无法出库");
+    ErrorCode SERIAL_NUMBER_NOT_SOLD = new ErrorCode(1_030_404_007, "序列号({})未售出，无法退货");
+    ErrorCode SERIAL_NUMBER_COUNT_NOT_MATCH = new ErrorCode(1_030_404_008, "序列号个数({})必须等于出入库数量({})");
+    ErrorCode SERIAL_NUMBER_UNAPPROVE_FAIL = new ErrorCode(1_030_404_009, "序列号({})状态不允许反审");
+    ErrorCode SERIAL_NUMBER_WAREHOUSE_NOT_MATCH = new ErrorCode(1_030_404_010, "序列号({})仓库与出库仓库不一致");
 
     // ========== ERP 产品 1-030-500-000 ==========
     ErrorCode PRODUCT_NOT_EXISTS = new ErrorCode(1_030_500_000, "产品不存在");

@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -140,8 +141,12 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             throw exception(approve ? PURCHASE_ORDER_APPROVE_FAIL : PURCHASE_ORDER_PROCESS_FAIL);
         }
         // 1.3 存在采购入单，无法反审核
-        if (!approve && purchaseOrder.getInCount().compareTo(BigDecimal.ZERO) > 0) {
+        if (!approve && nvl(purchaseOrder.getInCount()).compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_ORDER_PROCESS_FAIL_EXISTS_IN);
+        }
+        // 1.3.1 已关单无法反审核
+        if (!approve && nvl(purchaseOrder.getClosedCount()).compareTo(BigDecimal.ZERO) > 0) {
+            throw exception(PURCHASE_ORDER_PROCESS_FAIL_EXISTS_CLOSE);
         }
         // 1.4 存在采购退货单，无法反审核
         if (!approve && purchaseOrder.getReturnCount().compareTo(BigDecimal.ZERO) > 0) {
@@ -161,13 +166,61 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             if (item.getWarehouseId() == null) {
                 return;
             }
-            BigDecimal remain = nvl(item.getCount()).subtract(nvl(item.getInCount()));
+            BigDecimal remain = ErpOrderQtyUtils.remainOpenPurchase(item);
+            if (remain.compareTo(BigDecimal.ZERO) <= 0) {
+                return;
+            }
             if (approve) {
                 stockService.addInTransit(item.getProductId(), item.getWarehouseId(), remain);
             } else {
                 stockService.removeInTransit(item.getProductId(), item.getWarehouseId(), remain);
             }
         });
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closePurchaseOrder(Long id) {
+        ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        List<ErpPurchaseOrderItemDO> items = purchaseOrderItemMapper.selectListByOrderId(id);
+        BigDecimal closedIncrement = BigDecimal.ZERO;
+        for (ErpPurchaseOrderItemDO item : items) {
+            closedIncrement = closedIncrement.add(closePurchaseOrderItemRemain(item));
+        }
+        if (closedIncrement.compareTo(BigDecimal.ZERO) <= 0) {
+            throw exception(PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        }
+        purchaseOrderMapper.updateById(new ErpPurchaseOrderDO().setId(id)
+                .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closePurchaseOrderItem(Long id, Long itemId) {
+        ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        ErpPurchaseOrderItemDO item = purchaseOrderItemMapper.selectById(itemId);
+        if (item == null || !id.equals(item.getOrderId())) {
+            throw exception(PURCHASE_ORDER_NOT_EXISTS);
+        }
+        BigDecimal closedIncrement = closePurchaseOrderItemRemain(item);
+        if (closedIncrement.compareTo(BigDecimal.ZERO) <= 0) {
+            throw exception(PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        }
+        purchaseOrderMapper.updateById(new ErpPurchaseOrderDO().setId(id)
+                .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    private BigDecimal closePurchaseOrderItemRemain(ErpPurchaseOrderItemDO item) {
+        BigDecimal remain = ErpOrderQtyUtils.remainOpenPurchase(item);
+        if (remain.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        if (item.getWarehouseId() != null) {
+            stockService.removeInTransit(item.getProductId(), item.getWarehouseId(), remain);
+        }
+        purchaseOrderItemMapper.updateById(new ErpPurchaseOrderItemDO().setId(item.getId())
+                .setClosedCount(nvl(item.getClosedCount()).add(remain)));
+        return remain;
     }
 
     private List<ErpPurchaseOrderItemDO> validatePurchaseOrderItems(List<ErpPurchaseOrderSaveReqVO.Item> list) {
@@ -221,9 +274,10 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             if (item.getInCount().compareTo(inCount) == 0) {
                 return;
             }
-            if (inCount.compareTo(item.getCount()) > 0) {
+            BigDecimal maxAllow = ErpOrderQtyUtils.maxAllowIn(item);
+            if (inCount.compareTo(maxAllow) > 0) {
                 throw exception(PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED,
-                        productService.getProduct(item.getProductId()).getName(), item.getCount());
+                        productService.getProduct(item.getProductId()).getName(), maxAllow);
             }
             purchaseOrderItemMapper.updateById(new ErpPurchaseOrderItemDO().setId(item.getId()).setInCount(inCount));
         });

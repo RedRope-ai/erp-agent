@@ -78,5 +78,9 @@ public class ErpStockRecordDO extends BaseDO {
      * 例如说：{@link ErpStockInDO#getNo()}
      */
     private String bizNo;
+    /**
+     * 批次号
+     */
+    private String batchNo;
 
 }

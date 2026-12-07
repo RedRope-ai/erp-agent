@@ -87,6 +87,49 @@
           </el-form-item>
         </template>
       </el-table-column>
+      <el-table-column
+        label="已关"
+        fixed="right"
+        min-width="80"
+        v-if="formData[0]?.closedCount != null"
+      >
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input disabled v-model="row.closedCount" :formatter="erpCountInputFormatter" />
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column label="批次" min-width="150">
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-select
+              v-model="row.batchNo"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              placeholder="空=FIFO"
+              class="!w-100%"
+              @focus="loadBatches(row)"
+            >
+              <el-option label="FIFO（按入库先后）" value="" />
+              <el-option
+                v-for="item in row.batchOptions || []"
+                :key="item.batchNo"
+                :label="`${item.batchNo}（${item.count}）`"
+                :value="item.batchNo"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column label="序列号" min-width="160">
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input v-model="row.serialNos" placeholder="逗号分隔，可选" />
+          </el-form-item>
+        </template>
+      </el-table-column>
       <el-table-column label="数量" prop="count" fixed="right" min-width="140">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.count`" :rules="formRules.count" class="mb-0px!">
@@ -172,6 +215,7 @@
 </template>
 <script setup lang="ts">
 import { StockApi } from '@/api/erp/stock/stock'
+import { StockBatchApi } from '@/api/erp/stock/batch'
 import {
   erpCountInputFormatter,
   erpPriceInputFormatter,
@@ -264,6 +308,13 @@ const handleDelete = (index: number) => {
 /** 处理仓库变更 */
 const onChangeWarehouse = (_warehouseId: number, row: any) => {
   setStockCount(row)
+}
+
+const loadBatches = async (row: any) => {
+  if (!row.productId || !row.warehouseId) {
+    return
+  }
+  row.batchOptions = (await StockBatchApi.getStockBatchSimpleList(row.productId, row.warehouseId)) || []
 }
 
 /** 加载库存 */

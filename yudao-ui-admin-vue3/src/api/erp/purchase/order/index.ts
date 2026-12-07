@@ -18,6 +18,7 @@ export interface PurchaseOrderVO {
   fileUrl: string // 附件地址
   inCount?: number // 采购入库数量
   returnCount?: number // 采购退货数量
+  closedCount?: number // 关单数量
   items: PurchaseOrderItemVO[] // 订单项
 }
 
@@ -35,6 +36,7 @@ export interface PurchaseOrderItemVO {
   totalCount?: number
   inCount?: number
   returnCount?: number
+  closedCount?: number
   totalProductPrice?: number
   taxPercent?: number
   taxPrice?: number
@@ -74,6 +76,11 @@ export const PurchaseOrderApi = {
         status
       }
     })
+  },
+
+  // 关单，关闭剩余数量并释放在途
+  closePurchaseOrder: async (id: number) => {
+    return await request.put({ url: `/erp/purchase-order/close`, params: { id } })
   },
 
   // 删除采购订单

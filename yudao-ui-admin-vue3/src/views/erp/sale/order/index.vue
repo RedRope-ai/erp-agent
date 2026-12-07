@@ -188,6 +188,19 @@
         :formatter="erpCountTableColumnFormatter"
       />
       <el-table-column
+        label="关单数量"
+        align="center"
+        prop="closedCount"
+        :formatter="erpCountTableColumnFormatter"
+      />
+      <el-table-column label="剩余" align="center">
+        <template #default="scope">
+          {{
+            erpCountTableColumnFormatter(null, null, remainCount(scope.row))
+          }}
+        </template>
+      </el-table-column>
+      <el-table-column
         label="退货数量"
         align="center"
         prop="returnCount"
@@ -216,7 +229,7 @@
           <dict-tag :type="DICT_TYPE.ERP_AUDIT_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" fixed="right" width="220">
+      <el-table-column label="操作" align="center" fixed="right" width="280">
         <template #default="scope">
           <el-button
             link
@@ -251,6 +264,15 @@
             v-else
           >
             反审批
+          </el-button>
+          <el-button
+            link
+            type="warning"
+            @click="handleClose(scope.row.id)"
+            v-hasPermi="['erp:sale-order:update-status']"
+            v-if="scope.row.status === 20 && remainCount(scope.row) > 0"
+          >
+            关单
           </el-button>
           <el-button
             link
@@ -357,6 +379,19 @@ const handleDelete = async (ids: number[]) => {
     // 刷新列表
     await getList()
     selectionList.value = selectionList.value.filter((item) => !ids.includes(item.id!))
+  } catch {}
+}
+
+const remainCount = (row: SaleOrderVO) =>
+  (row.totalCount ?? 0) - (row.outCount ?? 0) - (row.closedCount ?? 0)
+
+/** 关单 */
+const handleClose = async (id: number) => {
+  try {
+    await message.confirm('关单将释放未出库数量的预占，且不可再出库。确定关单？')
+    await SaleOrderApi.closeSaleOrder(id)
+    message.success('关单成功')
+    await getList()
   } catch {}
 }
 

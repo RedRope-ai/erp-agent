@@ -92,6 +92,23 @@ public class ErpPurchaseOrderController {
         return success(true);
     }
 
+    @PutMapping("/close")
+    @Operation(summary = "关单，关闭剩余数量并释放在途")
+    @PreAuthorize("@ss.hasPermission('erp:purchase-order:update-status')")
+    public CommonResult<Boolean> closePurchaseOrder(@RequestParam("id") Long id) {
+        purchaseOrderService.closePurchaseOrder(id);
+        return success(true);
+    }
+
+    @PutMapping("/close-item")
+    @Operation(summary = "关闭指定订单行剩余数量")
+    @PreAuthorize("@ss.hasPermission('erp:purchase-order:update-status')")
+    public CommonResult<Boolean> closePurchaseOrderItem(@RequestParam("id") Long id,
+                                                        @RequestParam("itemId") Long itemId) {
+        purchaseOrderService.closePurchaseOrderItem(id, itemId);
+        return success(true);
+    }
+
     @DeleteMapping("/delete")
     @Operation(summary = "删除采购订单")
     @Parameter(name = "ids", description = "编号数组", required = true)

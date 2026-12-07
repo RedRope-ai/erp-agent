@@ -397,12 +397,19 @@ const handleDelete = async (ids: number[]) => {
 /** 审批/反审批操作 */
 const handleUpdateStatus = async (id: number, status: number) => {
   try {
-    // 审批的二次确认
-    await message.confirm(`确定${status === 20 ? '审批' : '反审批'}该入库吗？`)
-    // 发起审批
-    await PurchaseInApi.updatePurchaseInStatus(id, status)
+    let reason: string | undefined
+    if (status === 10) {
+      const { value } = await message.prompt('请输入反审原因', '反审批')
+      if (!value?.trim()) {
+        message.error('反审原因不能为空')
+        return
+      }
+      reason = value.trim()
+    } else {
+      await message.confirm('确定审批该入库吗？')
+    }
+    await PurchaseInApi.updatePurchaseInStatus(id, status, reason)
     message.success(`${status === 20 ? '审批' : '反审批'}成功`)
-    // 刷新列表
     await getList()
   } catch {}
 }

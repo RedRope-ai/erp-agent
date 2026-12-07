@@ -276,7 +276,7 @@ const handlePurchaseOrderChange = (order: PurchaseOrderVO) => {
   // 将订单项设置到入库单项
   order.items.forEach((item) => {
     item.totalCount = item.count
-    item.count = item.totalCount - (item.inCount ?? 0)
+    item.count = item.totalCount - (item.inCount ?? 0) - (item.closedCount ?? 0)
     item.orderItemId = item.id
     item.id = undefined
   })

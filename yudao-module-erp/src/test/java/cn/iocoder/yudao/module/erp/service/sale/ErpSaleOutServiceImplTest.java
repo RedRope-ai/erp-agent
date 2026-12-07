@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
@@ -22,6 +24,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_PROCESS_FAIL_REASON_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -47,6 +50,10 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockService stockService;
     @Mock
     private ErpStockRecordService stockRecordService;
+    @Mock
+    private ErpStockBatchService stockBatchService;
+    @Mock
+    private ErpSerialNumberService serialNumberService;
 
     @Test
     public void testUpdateSaleInReceiptPrice_sameValueDifferentScale() {
@@ -105,7 +112,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     public void testUpdateSaleOutStatus_processUnshipsToReserved() {
         mockSaleOutStatusChange(ErpAuditStatus.APPROVE.getStatus());
 
-        saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus());
+        saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "测试反审");
 
         verify(stockService).unshipToReserved(100L, 2L, new BigDecimal("3"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
@@ -136,6 +143,17 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.APPROVE.getStatus());
 
         verify(saleOrderService).updateSaleOrderOutCount(9L, Collections.emptyMap());
+    }
+
+    @Test
+    public void testUpdateSaleOutStatus_processWithoutReason() {
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus()).setOrderId(9L).setNo("CK001")
+                .setReceiptPrice(BigDecimal.ZERO));
+
+        assertServiceException(() -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus()),
+                SALE_OUT_PROCESS_FAIL_REASON_REQUIRED);
+        verify(stockService, never()).unshipToReserved(any(), any(), any());
     }
 
     private void mockSaleOutStatusChange(Integer currentStatus) {

@@ -42,6 +42,13 @@ public interface ErpSaleOutService {
     void updateSaleOutStatus(Long id, Integer status);
 
     /**
+     * 更新销售出库的状态
+     *
+     * @param reason 反审原因，反审时必填
+     */
+    void updateSaleOutStatus(Long id, Integer status, String reason);
+
+    /**
      * 更新销售出库的收款金额
      *
      * @param id 编号

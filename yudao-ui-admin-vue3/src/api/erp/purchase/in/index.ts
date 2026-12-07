@@ -37,12 +37,13 @@ export const PurchaseInApi = {
   },
 
   // 更新采购入库的状态
-  updatePurchaseInStatus: async (id: number, status: number) => {
+  updatePurchaseInStatus: async (id: number, status: number, reason?: string) => {
     return await request.put({
       url: `/erp/purchase-in/update-status`,
       params: {
         id,
-        status
+        status,
+        reason
       }
     })
   },

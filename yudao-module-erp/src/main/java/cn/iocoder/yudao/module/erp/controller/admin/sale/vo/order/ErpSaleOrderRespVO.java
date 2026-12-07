@@ -100,6 +100,9 @@ public class ErpSaleOrderRespVO {
     @Schema(description = "销售退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
     private BigDecimal returnCount;
 
+    @Schema(description = "关单数量", example = "10.00")
+    private BigDecimal closedCount;
+
     @Data
     public static class Item {
 
@@ -140,6 +143,9 @@ public class ErpSaleOrderRespVO {
 
         @Schema(description = "销售退货数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal returnCount;
+
+        @Schema(description = "关单数量", example = "10.00")
+        private BigDecimal closedCount;
 
         // ========== 关联字段 ==========
 

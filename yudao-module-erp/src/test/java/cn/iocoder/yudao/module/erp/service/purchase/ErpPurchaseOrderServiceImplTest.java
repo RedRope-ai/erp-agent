@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,6 +152,48 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
         purchaseOrderService.updatePurchaseOrderStatus(1L, ErpAuditStatus.PROCESS.getStatus());
 
         verify(stockService).removeInTransit(100L, 2L, new BigDecimal("5"));
+    }
+
+    @Test
+    public void testClosePurchaseOrder_removesInTransitRemain() {
+        when(purchaseOrderMapper.selectById(1L)).thenReturn(new ErpPurchaseOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setInCount(new BigDecimal("3")).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(purchaseOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpPurchaseOrderItemDO().setId(10L).setOrderId(1L).setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("10")).setInCount(new BigDecimal("3")).setClosedCount(BigDecimal.ZERO)));
+
+        purchaseOrderService.closePurchaseOrder(1L);
+
+        verify(stockService).removeInTransit(100L, 2L, new BigDecimal("7"));
+        ArgumentCaptor<ErpPurchaseOrderItemDO> itemCaptor = ArgumentCaptor.forClass(ErpPurchaseOrderItemDO.class);
+        verify(purchaseOrderItemMapper).updateById(itemCaptor.capture());
+        assertEquals(new BigDecimal("7"), itemCaptor.getValue().getClosedCount());
+    }
+
+    @Test
+    public void testClosePurchaseOrder_noRemain() {
+        when(purchaseOrderMapper.selectById(1L)).thenReturn(new ErpPurchaseOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setInCount(new BigDecimal("10")).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(purchaseOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpPurchaseOrderItemDO().setId(10L).setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("10")).setInCount(new BigDecimal("10")).setClosedCount(BigDecimal.ZERO)));
+
+        assertServiceException(() -> purchaseOrderService.closePurchaseOrder(1L), PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        verify(stockService, never()).removeInTransit(any(), any(), any());
+    }
+
+    @Test
+    public void testUpdatePurchaseOrderInCount_exceedAfterClose() {
+        ErpPurchaseOrderItemDO item = new ErpPurchaseOrderItemDO().setId(10L).setProductId(100L)
+                .setCount(new BigDecimal("5")).setInCount(new BigDecimal("1")).setClosedCount(new BigDecimal("2"));
+        when(purchaseOrderItemMapper.selectListByOrderId(1L)).thenReturn(Collections.singletonList(item));
+        when(productService.getProduct(100L)).thenReturn(new ErpProductDO().setId(100L).setName("商品"));
+
+        assertServiceException(() -> purchaseOrderService.updatePurchaseOrderInCount(1L,
+                Map.of(10L, new BigDecimal("4"))), PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED, "商品", new BigDecimal("3"));
+        verify(purchaseOrderItemMapper, never()).updateById(any(ErpPurchaseOrderItemDO.class));
     }
 
 }

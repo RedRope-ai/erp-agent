@@ -43,6 +43,16 @@ public interface ErpPurchaseOrderService {
     void updatePurchaseOrderStatus(Long id, Integer status);
 
     /**
+     * 关单：关闭全部行剩余数量并释放在途
+     */
+    void closePurchaseOrder(Long id);
+
+    /**
+     * 关单：关闭指定行剩余数量并释放在途
+     */
+    void closePurchaseOrderItem(Long id, Long itemId);
+
+    /**
      * 更新采购订单的入库数量
      *
      * @param id 编号

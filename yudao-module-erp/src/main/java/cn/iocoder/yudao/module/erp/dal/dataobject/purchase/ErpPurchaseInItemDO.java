@@ -91,5 +91,17 @@ public class ErpPurchaseInItemDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 批次号；空则不记账批次
+     */
+    private String batchNo;
+    /**
+     * 序列号，逗号分隔
+     */
+    private String serialNos;
+    /**
+     * 审核时实际增加的批次明细 JSON
+     */
+    private String batchAllocations;
 
 }

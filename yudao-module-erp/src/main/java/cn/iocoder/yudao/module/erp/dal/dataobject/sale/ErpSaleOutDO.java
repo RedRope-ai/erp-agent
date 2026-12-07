@@ -124,5 +124,9 @@ public class ErpSaleOutDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 反审原因
+     */
+    private String auditReason;
 
 }

@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -152,8 +153,12 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             throw exception(approve ? SALE_ORDER_APPROVE_FAIL : SALE_ORDER_PROCESS_FAIL);
         }
         // 1.3 存在销售出库单，无法反审核
-        if (!approve && saleOrder.getOutCount().compareTo(BigDecimal.ZERO) > 0) {
+        if (!approve && nvl(saleOrder.getOutCount()).compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_ORDER_PROCESS_FAIL_EXISTS_OUT);
+        }
+        // 1.3.1 已关单无法反审核
+        if (!approve && nvl(saleOrder.getClosedCount()).compareTo(BigDecimal.ZERO) > 0) {
+            throw exception(SALE_ORDER_PROCESS_FAIL_EXISTS_CLOSE);
         }
         // 1.4 存在销售退货单，无法反审核
         if (!approve && saleOrder.getReturnCount().compareTo(BigDecimal.ZERO) > 0) {
@@ -173,13 +178,61 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             if (item.getWarehouseId() == null) {
                 return;
             }
-            BigDecimal remain = nvl(item.getCount()).subtract(nvl(item.getOutCount()));
+            BigDecimal remain = ErpOrderQtyUtils.remainOpenSale(item);
+            if (remain.compareTo(BigDecimal.ZERO) <= 0) {
+                return;
+            }
             if (approve) {
                 stockService.reserve(item.getProductId(), item.getWarehouseId(), remain);
             } else {
                 stockService.unreserve(item.getProductId(), item.getWarehouseId(), remain);
             }
         });
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closeSaleOrder(Long id) {
+        ErpSaleOrderDO order = validateSaleOrder(id);
+        List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(id);
+        BigDecimal closedIncrement = BigDecimal.ZERO;
+        for (ErpSaleOrderItemDO item : items) {
+            closedIncrement = closedIncrement.add(closeSaleOrderItemRemain(item));
+        }
+        if (closedIncrement.compareTo(BigDecimal.ZERO) <= 0) {
+            throw exception(SALE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        }
+        saleOrderMapper.updateById(new ErpSaleOrderDO().setId(id)
+                .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closeSaleOrderItem(Long id, Long itemId) {
+        ErpSaleOrderDO order = validateSaleOrder(id);
+        ErpSaleOrderItemDO item = saleOrderItemMapper.selectById(itemId);
+        if (item == null || !id.equals(item.getOrderId())) {
+            throw exception(SALE_ORDER_NOT_EXISTS);
+        }
+        BigDecimal closedIncrement = closeSaleOrderItemRemain(item);
+        if (closedIncrement.compareTo(BigDecimal.ZERO) <= 0) {
+            throw exception(SALE_ORDER_CLOSE_FAIL_NO_REMAIN);
+        }
+        saleOrderMapper.updateById(new ErpSaleOrderDO().setId(id)
+                .setClosedCount(nvl(order.getClosedCount()).add(closedIncrement)));
+    }
+
+    private BigDecimal closeSaleOrderItemRemain(ErpSaleOrderItemDO item) {
+        BigDecimal remain = ErpOrderQtyUtils.remainOpenSale(item);
+        if (remain.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        if (item.getWarehouseId() != null) {
+            stockService.unreserve(item.getProductId(), item.getWarehouseId(), remain);
+        }
+        saleOrderItemMapper.updateById(new ErpSaleOrderItemDO().setId(item.getId())
+                .setClosedCount(nvl(item.getClosedCount()).add(remain)));
+        return remain;
     }
 
     private List<ErpSaleOrderItemDO> validateSaleOrderItems(List<ErpSaleOrderSaveReqVO.Item> list) {
@@ -234,9 +287,10 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             if (item.getOutCount().compareTo(outCount) == 0) {
                 return;
             }
-            if (outCount.compareTo(item.getCount()) > 0) {
+            BigDecimal maxAllow = ErpOrderQtyUtils.maxAllowOut(item);
+            if (outCount.compareTo(maxAllow) > 0) {
                 throw exception(SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED,
-                        productService.getProduct(item.getProductId()).getName(), item.getCount());
+                        productService.getProduct(item.getProductId()).getName(), maxAllow);
             }
             saleOrderItemMapper.updateById(new ErpSaleOrderItemDO().setId(item.getId()).setOutCount(outCount));
         });

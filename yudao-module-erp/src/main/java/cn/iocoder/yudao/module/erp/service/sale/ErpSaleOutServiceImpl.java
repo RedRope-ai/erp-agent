@@ -2,6 +2,7 @@ package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -19,9 +20,13 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -69,6 +74,10 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockService stockService;
+    @Resource
+    private ErpStockBatchService stockBatchService;
+    @Resource
+    private ErpSerialNumberService serialNumberService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -168,9 +177,10 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         List<ErpSaleOrderItemDO> orderItems = saleOrderService.getSaleOrderItemListByOrderId(orderId);
         for (ErpSaleOrderItemDO item : orderItems) {
             BigDecimal allCount = allCountMap.getOrDefault(item.getId(), BigDecimal.ZERO);
-            if (allCount.compareTo(item.getCount()) > 0) {
+            BigDecimal maxAllow = ErpOrderQtyUtils.maxAllowOut(item);
+            if (allCount.compareTo(maxAllow) > 0) {
                 throw exception(SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED,
-                        productService.getProduct(item.getProductId()).getName(), item.getCount());
+                        productService.getProduct(item.getProductId()).getName(), maxAllow);
             }
         }
         // 2. 更新销售订单的出库数量（仅已审核）
@@ -180,6 +190,12 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateSaleOutStatus(Long id, Integer status) {
+        updateSaleOutStatus(id, status, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateSaleOutStatus(Long id, Integer status, String reason) {
         boolean approve = ErpAuditStatus.APPROVE.getStatus().equals(status);
         // 1.1 校验存在
         ErpSaleOutDO saleOut = validateSaleOutExists(id);
@@ -191,10 +207,17 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (!approve && saleOut.getReceiptPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT);
         }
+        // 1.4 反审必须填写原因
+        if (!approve && StrUtil.isBlank(reason)) {
+            throw exception(SALE_OUT_PROCESS_FAIL_REASON_REQUIRED);
+        }
 
         // 2. 更新状态
-        int updateCount = saleOutMapper.updateByIdAndStatus(id, saleOut.getStatus(),
-                new ErpSaleOutDO().setStatus(status));
+        ErpSaleOutDO updateObj = new ErpSaleOutDO().setStatus(status);
+        if (!approve) {
+            updateObj.setAuditReason(reason.trim());
+        }
+        int updateCount = saleOutMapper.updateByIdAndStatus(id, saleOut.getStatus(), updateObj);
         if (updateCount == 0) {
             throw exception(approve ? SALE_OUT_APPROVE_FAIL : SALE_OUT_PROCESS_FAIL);
         }
@@ -209,6 +232,26 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             ErpSaleOrderItemDO orderItem = orderItemMap.get(saleOutItem.getOrderItemId());
             boolean fromReserved = orderItem == null || orderItem.getWarehouseId() != null;
             BigDecimal count = approve ? saleOutItem.getCount().negate() : saleOutItem.getCount();
+            List<ErpStockBatchAllocation> allocations;
+            if (approve) {
+                allocations = stockBatchService.decreaseOnOutbound(saleOutItem.getProductId(),
+                        saleOutItem.getWarehouseId(), saleOutItem.getCount(), saleOutItem.getBatchNo());
+                saleOutItemMapper.updateById(new ErpSaleOutItemDO().setId(saleOutItem.getId())
+                        .setBatchAllocations(ErpStockBatchAllocation.toJson(allocations)));
+                serialNumberService.outbound(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
+                        saleOutItem.getSerialNos(), saleOutItem.getCount(),
+                        bizType, saleOutItem.getOutId(), saleOutItem.getId());
+            } else {
+                allocations = ErpStockBatchAllocation.parse(saleOutItem.getBatchAllocations());
+                stockBatchService.rollback(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
+                        allocations, false);
+            }
+            String recordBatchNo = StrUtil.blankToDefault(saleOutItem.getBatchNo(),
+                    ErpStockBatchAllocation.joinBatchNos(allocations));
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
+                    saleOutItem.getProductId(), saleOutItem.getWarehouseId(), count,
+                    bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo());
+            recordBO.setBatchNo(recordBatchNo);
             if (fromReserved) {
                 if (approve) {
                     stockService.shipFromReserved(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
@@ -217,15 +260,14 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
                     stockService.unshipToReserved(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
                             saleOutItem.getCount());
                 }
-                stockRecordService.createStockRecordAfterStockUpdated(new ErpStockRecordCreateReqBO(
-                        saleOutItem.getProductId(), saleOutItem.getWarehouseId(), count,
-                        bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo()));
+                stockRecordService.createStockRecordAfterStockUpdated(recordBO);
             } else {
-                stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
-                        saleOutItem.getProductId(), saleOutItem.getWarehouseId(), count,
-                        bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo()));
+                stockRecordService.createStockRecord(recordBO);
             }
         });
+        if (!approve) {
+            serialNumberService.unOutbound(ErpStockRecordBizTypeEnum.SALE_OUT.getType(), id);
+        }
 
         // 4. 重算出库数量（仅已审核计入）
         updateSaleOrderOutCount(saleOut.getOrderId());
