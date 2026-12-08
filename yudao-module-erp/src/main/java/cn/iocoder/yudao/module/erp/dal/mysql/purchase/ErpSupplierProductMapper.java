@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.erp.dal.mysql.purchase;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
@@ -7,6 +8,8 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -23,6 +26,14 @@ public interface ErpSupplierProductMapper extends BaseMapperX<ErpSupplierProduct
     default List<ErpSupplierProductDO> selectListByProductId(Long productId) {
         return selectList(new LambdaQueryWrapperX<ErpSupplierProductDO>()
                 .eq(ErpSupplierProductDO::getProductId, productId));
+    }
+
+    default List<ErpSupplierProductDO> selectListBySupplierIds(Collection<Long> supplierIds) {
+        if (CollUtil.isEmpty(supplierIds)) {
+            return Collections.emptyList();
+        }
+        return selectList(new LambdaQueryWrapperX<ErpSupplierProductDO>()
+                .in(ErpSupplierProductDO::getSupplierId, supplierIds));
     }
 
     /**

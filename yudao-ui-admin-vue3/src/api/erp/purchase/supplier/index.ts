@@ -18,6 +18,22 @@ export interface SupplierVO {
   bankAccount: string // 开户账号
   bankAddress: string // 开户地址
   productIds?: number[] // 供货产品编号
+  productCount?: number // 供货产品数量，0 表示未配置
+}
+
+export interface SupplierProductVO {
+  productId: number
+  productName: string
+  barCode: string
+  standard: string
+  unitName: string
+  categoryName: string
+  supplyPrice?: number
+  purchasePrice?: number
+  salePrice?: number
+  batchEnabled?: boolean
+  serialEnabled?: boolean
+  remark?: string
 }
 
 // ERP 供应商 API
@@ -35,6 +51,11 @@ export const SupplierApi = {
   // 查询供应商详情
   getSupplier: async (id: number) => {
     return await request.get({ url: `/erp/supplier/get?id=` + id })
+  },
+
+  // 获得供应商供货清单
+  getSupplierProductList: async (supplierId: number) => {
+    return await request.get({ url: `/erp/supplier/product-list`, params: { supplierId } })
   },
 
   // 新增供应商

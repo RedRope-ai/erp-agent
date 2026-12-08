@@ -85,4 +85,7 @@ public class ErpSupplierRespVO {
     @Schema(description = "供货产品编号数组", example = "[4001,4002]")
     private List<Long> productIds;
 
+    @Schema(description = "供货产品数量，0 表示未配置供货范围")
+    private Integer productCount;
+
 }

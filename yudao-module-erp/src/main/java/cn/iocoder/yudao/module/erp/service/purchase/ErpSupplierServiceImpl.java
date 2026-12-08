@@ -6,28 +6,35 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
+import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import jakarta.annotation.Resource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
 /**
@@ -43,6 +50,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
     private ErpSupplierMapper supplierMapper;
     @Resource
     private ErpSupplierProductMapper supplierProductMapper;
+    @Resource
+    @Lazy
+    private ErpProductService productService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -102,10 +112,53 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         });
     }
 
-    private void validateSupplierExists(Long id) {
+    @Override
+    public void validateSupplierExists(Long id) {
         if (supplierMapper.selectById(id) == null) {
             throw exception(SUPPLIER_NOT_EXISTS);
         }
+    }
+
+    @Override
+    public List<ErpSupplierProductRespVO> getSupplierProductDetailList(Long supplierId) {
+        List<ErpSupplierProductDO> relations = supplierProductMapper.selectListBySupplierId(supplierId);
+        if (CollUtil.isEmpty(relations)) {
+            return Collections.emptyList();
+        }
+        Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
+                convertSet(relations, ErpSupplierProductDO::getProductId));
+        List<ErpSupplierProductRespVO> result = new ArrayList<>();
+        for (ErpSupplierProductDO relation : relations) {
+            ErpProductRespVO product = productMap.get(relation.getProductId());
+            if (product == null || CommonStatusEnum.isDisable(product.getStatus())) {
+                continue;
+            }
+            ErpSupplierProductRespVO vo = new ErpSupplierProductRespVO();
+            vo.setProductId(product.getId());
+            vo.setProductName(product.getName());
+            vo.setBarCode(product.getBarCode());
+            vo.setStandard(product.getStandard());
+            vo.setCategoryName(product.getCategoryName());
+            vo.setUnitName(product.getUnitName());
+            vo.setSupplyPrice(relation.getSupplyPrice());
+            vo.setPurchasePrice(product.getPurchasePrice());
+            vo.setSalePrice(product.getSalePrice());
+            vo.setBatchEnabled(product.getBatchEnabled());
+            vo.setSerialEnabled(product.getSerialEnabled());
+            vo.setRemark(relation.getRemark());
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    public Map<Long, Integer> getSupplierProductCountMap(Collection<Long> supplierIds) {
+        if (CollUtil.isEmpty(supplierIds)) {
+            return Collections.emptyMap();
+        }
+        return supplierProductMapper.selectListBySupplierIds(supplierIds).stream()
+                .collect(Collectors.groupingBy(ErpSupplierProductDO::getSupplierId,
+                        Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
     }
 
     @Override

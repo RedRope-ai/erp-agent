@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.erp.controller.admin.purchase;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
@@ -9,6 +10,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
@@ -30,10 +32,12 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 
 @Tag(name = "管理后台 - ERP 供应商")
 @RestController
@@ -86,7 +90,23 @@ public class ErpSupplierController {
     @PreAuthorize("@ss.hasPermission('erp:supplier:query')")
     public CommonResult<PageResult<ErpSupplierRespVO>> getSupplierPage(@Valid ErpSupplierPageReqVO pageReqVO) {
         PageResult<ErpSupplierDO> pageResult = supplierService.getSupplierPage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, ErpSupplierRespVO.class));
+        PageResult<ErpSupplierRespVO> voPage = BeanUtils.toBean(pageResult, ErpSupplierRespVO.class);
+        if (CollUtil.isNotEmpty(voPage.getList())) {
+            Map<Long, Integer> countMap = supplierService.getSupplierProductCountMap(
+                    convertSet(voPage.getList(), ErpSupplierRespVO::getId));
+            voPage.getList().forEach(vo -> vo.setProductCount(countMap.getOrDefault(vo.getId(), 0)));
+        }
+        return success(voPage);
+    }
+
+    @GetMapping("/product-list")
+    @Operation(summary = "获得供应商的供货产品清单")
+    @Parameter(name = "supplierId", description = "供应商编号", required = true, example = "2004")
+    @PreAuthorize("@ss.hasPermission('erp:supplier:query')")
+    public CommonResult<List<ErpSupplierProductRespVO>> getSupplierProductList(
+            @RequestParam("supplierId") Long supplierId) {
+        supplierService.validateSupplierExists(supplierId);
+        return success(supplierService.getSupplierProductDetailList(supplierId));
     }
 
     @GetMapping("/simple-list")

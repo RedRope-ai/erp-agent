@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.erp.service.purchase;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
@@ -110,5 +111,20 @@ public interface ErpSupplierService {
      * @return 供货产品列表
      */
     List<ErpSupplierProductDO> getSupplierProductList(Long supplierId);
+
+    /**
+     * 校验供应商存在，不停用状态
+     */
+    void validateSupplierExists(Long id);
+
+    /**
+     * 获得供应商的供货产品明细，已删除或停用的产品跳过
+     */
+    List<ErpSupplierProductRespVO> getSupplierProductDetailList(Long supplierId);
+
+    /**
+     * 批量统计每个供应商的供货产品数量，没有配置的不在返回结果里
+     */
+    Map<Long, Integer> getSupplierProductCountMap(Collection<Long> supplierIds);
 
 }

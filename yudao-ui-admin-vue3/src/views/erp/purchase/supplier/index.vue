@@ -78,14 +78,30 @@
       <el-table-column label="联系电话" align="center" prop="telephone" />
       <el-table-column label="电子邮箱" align="center" prop="email" />
       <el-table-column label="备注" align="center" prop="remark" />
+      <el-table-column label="供货产品" align="center" prop="productCount" width="110">
+        <template #default="{ row }">
+          <el-tag v-if="row.productCount > 0" type="primary" effect="plain">
+            {{ row.productCount }} 个
+          </el-tag>
+          <el-tag v-else type="info" effect="plain">未配置</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="排序" align="center" prop="sort" />
       <el-table-column label="状态" align="center" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center">
+      <el-table-column label="操作" align="center" width="260">
         <template #default="scope">
+          <el-button
+            link
+            type="primary"
+            @click="openProductList(scope.row)"
+            v-hasPermi="['erp:supplier:query']"
+          >
+            供货清单
+          </el-button>
           <el-button
             link
             type="primary"
@@ -116,6 +132,7 @@
 
   <!-- 表单弹窗：添加/修改 -->
   <SupplierForm ref="formRef" @success="getList" />
+  <SupplierProductList ref="productListRef" />
   <!-- Excel 导入弹窗 -->
   <ExcelImportForm
     ref="importFormRef"
@@ -132,6 +149,7 @@ import { DICT_TYPE } from '@/utils/dict'
 import download from '@/utils/download'
 import { SupplierApi, SupplierVO } from '@/api/erp/purchase/supplier'
 import SupplierForm from './SupplierForm.vue'
+import SupplierProductList from './components/SupplierProductList.vue'
 
 /** ERP 供应商 列表 */
 defineOptions({ name: 'ErpSupplier' })
@@ -180,6 +198,11 @@ const resetQuery = () => {
 const formRef = ref()
 const openForm = (type: string, id?: number) => {
   formRef.value.open(type, id)
+}
+
+const productListRef = ref<InstanceType<typeof SupplierProductList>>()
+const openProductList = (row: SupplierVO) => {
+  productListRef.value?.open(row)
 }
 
 /** Excel 导入 */
