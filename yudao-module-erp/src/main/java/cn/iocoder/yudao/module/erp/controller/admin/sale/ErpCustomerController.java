@@ -67,6 +67,13 @@ public class ErpCustomerController {
         return success(true);
     }
 
+    @GetMapping("/next-sort")
+    @Operation(summary = "获得下一个排序值")
+    @PreAuthorize("@ss.hasPermission('erp:customer:query')")
+    public CommonResult<Integer> getCustomerNextSort() {
+        return success(customerService.getNextSort());
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得客户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

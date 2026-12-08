@@ -31,6 +31,9 @@ public class ErpAccountServiceImpl implements ErpAccountService {
 
     @Override
     public Long createAccount(ErpAccountSaveReqVO createReqVO) {
+        if (createReqVO.getSort() == null) {
+            createReqVO.setSort(getNextSort());
+        }
         // 插入
         ErpAccountDO account = BeanUtils.toBean(createReqVO, ErpAccountDO.class);
         accountMapper.insert(account);
@@ -107,6 +110,12 @@ public class ErpAccountServiceImpl implements ErpAccountService {
     @Override
     public PageResult<ErpAccountDO> getAccountPage(ErpAccountPageReqVO pageReqVO) {
         return accountMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public Integer getNextSort() {
+        Integer max = accountMapper.selectMaxSort();
+        return (max == null ? 0 : max) + 1;
     }
 
 }

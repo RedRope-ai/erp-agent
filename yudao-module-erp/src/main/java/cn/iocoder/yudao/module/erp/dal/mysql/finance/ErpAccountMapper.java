@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.account.ErpAccountPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountDO;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -35,6 +36,12 @@ public interface ErpAccountMapper extends BaseMapperX<ErpAccountDO> {
                 .eq(ErpAccountDO::getStatus, status)
                 .orderByAsc(ErpAccountDO::getSort)
                 .orderByAsc(ErpAccountDO::getId));
+    }
+
+    default Integer selectMaxSort() {
+        List<Object> values = selectObjs(new QueryWrapper<ErpAccountDO>().select("MAX(sort)"));
+        Object value = values == null || values.isEmpty() ? null : values.get(0);
+        return value == null ? 0 : ((Number) value).intValue();
     }
 
 }

@@ -31,6 +31,11 @@ export const WarehouseApi = {
     return await request.get({ url: `/erp/warehouse/get?id=` + id })
   },
 
+  // 获得下一个排序值
+  getNextSort: async () => {
+    return await request.get({ url: `/erp/warehouse/next-sort` })
+  },
+
   // 新增仓库
   createWarehouse: async (data: WarehouseVO) => {
     return await request.post({ url: `/erp/warehouse/create`, data })

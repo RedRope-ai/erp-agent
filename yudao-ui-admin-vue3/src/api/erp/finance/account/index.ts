@@ -28,6 +28,11 @@ export const AccountApi = {
     return await request.get({ url: `/erp/account/get?id=` + id })
   },
 
+  // 获得下一个排序值
+  getNextSort: async () => {
+    return await request.get({ url: `/erp/account/next-sort` })
+  },
+
   // 新增结算账户
   createAccount: async (data: AccountVO) => {
     return await request.post({ url: `/erp/account/create`, data })

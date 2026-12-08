@@ -55,7 +55,7 @@
           <el-form-item label="排序" prop="sort">
             <el-input-number
               v-model="formData.sort"
-              placeholder="请输入排序"
+              placeholder="默认排最后，可改"
               class="!w-1/1"
               :precision="0"
             />
@@ -219,18 +219,19 @@ const open = async (type: string, id?: number) => {
   formType.value = type
   resetForm()
   productList.value = await ProductApi.getProductSimpleList()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    if (id) {
       formData.value = await SupplierApi.getSupplier(id)
       formData.value.products = (formData.value.products ?? []).map((p) => ({
         productId: p.productId,
         supplyPrice: p.supplyPrice
       }))
-    } finally {
-      formLoading.value = false
+    } else {
+      formData.value.sort = await SupplierApi.getNextSort()
     }
+  } finally {
+    formLoading.value = false
   }
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗

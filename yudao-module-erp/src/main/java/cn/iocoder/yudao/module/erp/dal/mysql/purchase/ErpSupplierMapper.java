@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
@@ -35,6 +36,12 @@ public interface ErpSupplierMapper extends BaseMapperX<ErpSupplierDO> {
 
     default ErpSupplierDO selectByName(String name) {
         return selectFirstOne(ErpSupplierDO::getName, name);
+    }
+
+    default Integer selectMaxSort() {
+        List<Object> values = selectObjs(new QueryWrapper<ErpSupplierDO>().select("MAX(sort)"));
+        Object value = values == null || values.isEmpty() ? null : values.get(0);
+        return value == null ? 0 : ((Number) value).intValue();
     }
 
 }

@@ -42,6 +42,9 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
 
     @Override
     public Long createWarehouse(ErpWarehouseSaveReqVO createReqVO) {
+        if (createReqVO.getSort() == null) {
+            createReqVO.setSort(getNextSort());
+        }
         // 插入
         ErpWarehouseDO warehouse = BeanUtils.toBean(createReqVO, ErpWarehouseDO.class);
         warehouseMapper.insert(warehouse);
@@ -190,6 +193,12 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
             }
         }
         return respVO;
+    }
+
+    @Override
+    public Long getNextSort() {
+        Long max = warehouseMapper.selectMaxSort();
+        return (max == null ? 0L : max) + 1L;
     }
 
 }

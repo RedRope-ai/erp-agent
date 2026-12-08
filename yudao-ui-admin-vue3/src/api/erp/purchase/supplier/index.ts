@@ -58,6 +58,11 @@ export const SupplierApi = {
     return await request.get({ url: `/erp/supplier/get?id=` + id })
   },
 
+  // 获得下一个排序值
+  getNextSort: async () => {
+    return await request.get({ url: `/erp/supplier/next-sort` })
+  },
+
   // 获得供应商供货清单
   getSupplierProductList: async (supplierId: number) => {
     return await request.get({ url: `/erp/supplier/product-list`, params: { supplierId } })

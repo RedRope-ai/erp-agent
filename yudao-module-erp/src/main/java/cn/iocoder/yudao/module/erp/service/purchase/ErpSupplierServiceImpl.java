@@ -56,6 +56,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createSupplier(ErpSupplierSaveReqVO createReqVO) {
+        if (createReqVO.getSort() == null) {
+            createReqVO.setSort(getNextSort());
+        }
         ErpSupplierDO supplier = BeanUtils.toBean(createReqVO, ErpSupplierDO.class);
         supplierMapper.insert(supplier);
         saveSupplierProducts(supplier.getId(), createReqVO.getProducts());
@@ -237,6 +240,12 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
             }
         }
         return respVO;
+    }
+
+    @Override
+    public Integer getNextSort() {
+        Integer max = supplierMapper.selectMaxSort();
+        return (max == null ? 0 : max) + 1;
     }
 
 }

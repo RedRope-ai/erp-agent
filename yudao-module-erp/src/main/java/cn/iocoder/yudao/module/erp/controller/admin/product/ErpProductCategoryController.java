@@ -65,6 +65,13 @@ public class ErpProductCategoryController {
         return success(true);
     }
 
+    @GetMapping("/next-sort")
+    @Operation(summary = "获得下一个排序值")
+    @PreAuthorize("@ss.hasPermission('erp:product-category:query')")
+    public CommonResult<Integer> getProductCategoryNextSort() {
+        return success(productCategoryService.getNextSort());
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得产品分类")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

@@ -36,6 +36,11 @@ export const CustomerApi = {
     return await request.get({ url: `/erp/customer/get?id=` + id })
   },
 
+  // 获得下一个排序值
+  getNextSort: async () => {
+    return await request.get({ url: `/erp/customer/next-sort` })
+  },
+
   // 新增客户
   createCustomer: async (data: CustomerVO) => {
     return await request.post({ url: `/erp/customer/create`, data })

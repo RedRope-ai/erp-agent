@@ -48,6 +48,9 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
         validateParentProductCategory(null, createReqVO.getParentId());
         // 校验分类名称的唯一性
         validateProductCategoryNameUnique(null, createReqVO.getParentId(), createReqVO.getName());
+        if (createReqVO.getSort() == null) {
+            createReqVO.setSort(getNextSort());
+        }
 
         // 插入
         ErpProductCategoryDO category = BeanUtils.toBean(createReqVO, ErpProductCategoryDO.class);
@@ -236,6 +239,12 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
             }
         }
         return respVO;
+    }
+
+    @Override
+    public Integer getNextSort() {
+        Integer max = erpProductCategoryMapper.selectMaxSort();
+        return (max == null ? 0 : max) + 1;
     }
 
 }

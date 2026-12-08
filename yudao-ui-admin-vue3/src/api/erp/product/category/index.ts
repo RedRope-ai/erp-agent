@@ -27,6 +27,11 @@ export const ProductCategoryApi = {
     return await request.get({ url: `/erp/product-category/get?id=` + id })
   },
 
+  // 获得下一个排序值
+  getNextSort: async () => {
+    return await request.get({ url: `/erp/product-category/next-sort` })
+  },
+
   // 新增产品分类
   createProductCategory: async (data: ProductCategoryVO) => {
     return await request.post({ url: `/erp/product-category/create`, data })

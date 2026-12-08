@@ -99,4 +99,9 @@ public interface ErpAccountService {
      */
     PageResult<ErpAccountDO> getAccountPage(ErpAccountPageReqVO pageReqVO);
 
+    /**
+     * 获得下一个排序值（当前最大排序 + 1；无记录时为 1）
+     */
+    Integer getNextSort();
+
 }

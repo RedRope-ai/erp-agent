@@ -28,7 +28,7 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item label="排序" prop="sort">
-        <el-input v-model="formData.sort" placeholder="请输入排序" />
+        <el-input v-model="formData.sort" placeholder="默认排最后，可改" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -73,14 +73,15 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    if (id) {
       formData.value = await AccountApi.getAccount(id)
-    } finally {
-      formLoading.value = false
+    } else {
+      formData.value.sort = await AccountApi.getNextSort()
     }
+  } finally {
+    formLoading.value = false
   }
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗

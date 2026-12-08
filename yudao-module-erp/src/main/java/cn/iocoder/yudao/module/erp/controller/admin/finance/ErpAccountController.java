@@ -75,6 +75,13 @@ public class ErpAccountController {
         return success(true);
     }
 
+    @GetMapping("/next-sort")
+    @Operation(summary = "获得下一个排序值")
+    @PreAuthorize("@ss.hasPermission('erp:account:query')")
+    public CommonResult<Integer> getAccountNextSort() {
+        return success(accountService.getNextSort());
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得结算账户")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

@@ -41,6 +41,9 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
 
     @Override
     public Long createCustomer(ErpCustomerSaveReqVO createReqVO) {
+        if (createReqVO.getSort() == null) {
+            createReqVO.setSort(getNextSort());
+        }
         // 插入
         ErpCustomerDO customer = BeanUtils.toBean(createReqVO, ErpCustomerDO.class);
         customerMapper.insert(customer);
@@ -150,6 +153,12 @@ public class ErpCustomerServiceImpl implements ErpCustomerService {
             }
         }
         return respVO;
+    }
+
+    @Override
+    public Integer getNextSort() {
+        Integer max = customerMapper.selectMaxSort();
+        return (max == null ? 0 : max) + 1;
     }
 
 }

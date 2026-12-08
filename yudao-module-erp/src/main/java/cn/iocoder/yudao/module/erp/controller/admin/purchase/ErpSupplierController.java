@@ -72,6 +72,13 @@ public class ErpSupplierController {
         return success(true);
     }
 
+    @GetMapping("/next-sort")
+    @Operation(summary = "获得下一个排序值")
+    @PreAuthorize("@ss.hasPermission('erp:supplier:query')")
+    public CommonResult<Integer> getSupplierNextSort() {
+        return success(supplierService.getNextSort());
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得供应商")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

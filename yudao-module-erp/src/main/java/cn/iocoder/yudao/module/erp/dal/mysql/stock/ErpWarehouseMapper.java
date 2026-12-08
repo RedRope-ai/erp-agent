@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWarehousePageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.Collection;
@@ -43,6 +44,12 @@ public interface ErpWarehouseMapper extends BaseMapperX<ErpWarehouseDO> {
 
     default List<ErpWarehouseDO> selectListByNames(Collection<String> names) {
         return selectList(ErpWarehouseDO::getName, names);
+    }
+
+    default Long selectMaxSort() {
+        List<Object> values = selectObjs(new QueryWrapper<ErpWarehouseDO>().select("MAX(sort)"));
+        Object value = values == null || values.isEmpty() ? null : values.get(0);
+        return value == null ? 0L : ((Number) value).longValue();
     }
 
 }

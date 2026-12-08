@@ -79,6 +79,13 @@ public class ErpWarehouseController {
         return success(true);
     }
 
+    @GetMapping("/next-sort")
+    @Operation(summary = "获得下一个排序值")
+    @PreAuthorize("@ss.hasPermission('erp:warehouse:query')")
+    public CommonResult<Long> getWarehouseNextSort() {
+        return success(warehouseService.getNextSort());
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得仓库")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")

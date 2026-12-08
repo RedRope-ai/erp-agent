@@ -37,6 +37,11 @@ public interface ErpWarehouseService {
     void updateWarehouse(@Valid ErpWarehouseSaveReqVO updateReqVO);
 
     /**
+     * 获得下一个排序值（当前最大排序 + 1；无记录时为 1）
+     */
+    Long getNextSort();
+
+    /**
      * 更新仓库默认状态
      *
      * @param id     编号

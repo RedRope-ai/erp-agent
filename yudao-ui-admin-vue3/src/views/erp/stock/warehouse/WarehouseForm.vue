@@ -49,7 +49,7 @@
       <el-form-item label="排序" prop="sort">
         <el-input-number
           v-model="formData.sort"
-          placeholder="请输入排序"
+          placeholder="默认排最后，可改"
           :precision="0"
           class="!w-1/1"
         />
@@ -103,14 +103,15 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    if (id) {
       formData.value = await WarehouseApi.getWarehouse(id)
-    } finally {
-      formLoading.value = false
+    } else {
+      formData.value.sort = await WarehouseApi.getNextSort()
     }
+  } finally {
+    formLoading.value = false
   }
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗

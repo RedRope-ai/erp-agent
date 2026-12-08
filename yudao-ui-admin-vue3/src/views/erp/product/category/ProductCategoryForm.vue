@@ -24,7 +24,7 @@
         <el-input v-model="formData.code" placeholder="请输入编码" />
       </el-form-item>
       <el-form-item label="排序" prop="sort">
-        <el-input v-model="formData.sort" placeholder="请输入排序" />
+        <el-input v-model="formData.sort" placeholder="默认排最后，可改" />
       </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="formData.status">
@@ -84,14 +84,15 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
+  formLoading.value = true
+  try {
+    if (id) {
       formData.value = await ProductCategoryApi.getProductCategory(id)
-    } finally {
-      formLoading.value = false
+    } else {
+      formData.value.sort = await ProductCategoryApi.getNextSort()
     }
+  } finally {
+    formLoading.value = false
   }
   await getProductCategoryTree()
 }
