@@ -20,7 +20,8 @@ public interface ErpProductCategoryMapper extends BaseMapperX<ErpProductCategory
         return selectList(new LambdaQueryWrapperX<ErpProductCategoryDO>()
                 .likeIfPresent(ErpProductCategoryDO::getName, reqVO.getName())
                 .eqIfPresent(ErpProductCategoryDO::getStatus, reqVO.getStatus())
-                .orderByDesc(ErpProductCategoryDO::getId));
+                .orderByAsc(ErpProductCategoryDO::getSort)
+                .orderByAsc(ErpProductCategoryDO::getId));
     }
 
 	default ErpProductCategoryDO selectByParentIdAndName(Long parentId, String name) {

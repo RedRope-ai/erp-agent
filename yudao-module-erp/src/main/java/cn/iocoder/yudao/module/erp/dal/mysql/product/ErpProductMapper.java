@@ -23,7 +23,7 @@ public interface ErpProductMapper extends BaseMapperX<ErpProductDO> {
                 .likeIfPresent(ErpProductDO::getName, reqVO.getName())
                 .eqIfPresent(ErpProductDO::getCategoryId, reqVO.getCategoryId())
                 .betweenIfPresent(ErpProductDO::getCreateTime, reqVO.getCreateTime())
-                .orderByDesc(ErpProductDO::getId));
+                .orderByAsc(ErpProductDO::getId));
     }
 
     default Long selectCountByCategoryId(Long categoryId) {
@@ -35,7 +35,9 @@ public interface ErpProductMapper extends BaseMapperX<ErpProductDO> {
     }
 
     default List<ErpProductDO> selectListByStatus(Integer status) {
-        return selectList(ErpProductDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<ErpProductDO>()
+                .eq(ErpProductDO::getStatus, status)
+                .orderByAsc(ErpProductDO::getId));
     }
 
     default ErpProductDO selectByBarCode(String barCode) {

@@ -22,7 +22,8 @@ public interface ErpAccountMapper extends BaseMapperX<ErpAccountDO> {
                 .likeIfPresent(ErpAccountDO::getName, reqVO.getName())
                 .likeIfPresent(ErpAccountDO::getNo, reqVO.getNo())
                 .eqIfPresent(ErpAccountDO::getRemark, reqVO.getRemark())
-                .orderByDesc(ErpAccountDO::getId));
+                .orderByAsc(ErpAccountDO::getSort)
+                .orderByAsc(ErpAccountDO::getId));
     }
 
     default ErpAccountDO selectByDefaultStatus() {
@@ -30,7 +31,10 @@ public interface ErpAccountMapper extends BaseMapperX<ErpAccountDO> {
     }
 
     default List<ErpAccountDO> selectListByStatus(Integer status) {
-        return selectList(ErpAccountDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<ErpAccountDO>()
+                .eq(ErpAccountDO::getStatus, status)
+                .orderByAsc(ErpAccountDO::getSort)
+                .orderByAsc(ErpAccountDO::getId));
     }
 
 }

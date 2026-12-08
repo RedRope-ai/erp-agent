@@ -22,11 +22,15 @@ public interface ErpSupplierMapper extends BaseMapperX<ErpSupplierDO> {
                 .likeIfPresent(ErpSupplierDO::getName, reqVO.getName())
                 .likeIfPresent(ErpSupplierDO::getMobile, reqVO.getMobile())
                 .likeIfPresent(ErpSupplierDO::getTelephone, reqVO.getTelephone())
-                .orderByDesc(ErpSupplierDO::getId));
+                .orderByAsc(ErpSupplierDO::getSort)
+                .orderByAsc(ErpSupplierDO::getId));
     }
 
     default List<ErpSupplierDO> selectListByStatus(Integer status) {
-        return selectList(ErpSupplierDO::getStatus, status);
+        return selectList(new LambdaQueryWrapperX<ErpSupplierDO>()
+                .eq(ErpSupplierDO::getStatus, status)
+                .orderByAsc(ErpSupplierDO::getSort)
+                .orderByAsc(ErpSupplierDO::getId));
     }
 
     default ErpSupplierDO selectByName(String name) {
