@@ -84,6 +84,16 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
+          <el-form-item label="批次管理" prop="batchEnabled">
+            <el-switch v-model="formData.batchEnabled" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="序列号管理" prop="serialEnabled">
+            <el-switch v-model="formData.serialEnabled" @change="onSerialEnabledChange" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
           <el-form-item label="采购价格" prop="purchasePrice">
             <el-input-number
               v-model="formData.purchasePrice"
@@ -158,6 +168,8 @@ const formData = ref({
   remark: undefined as string | undefined,
   expiryDay: undefined as number | undefined,
   weight: undefined as number | undefined,
+  batchEnabled: false,
+  serialEnabled: false,
   purchasePrice: undefined as number | undefined,
   salePrice: undefined as number | undefined,
   minPrice: undefined as number | undefined
@@ -233,10 +245,18 @@ const resetForm = () => {
     remark: undefined,
     expiryDay: undefined,
     weight: undefined,
+    batchEnabled: false,
+    serialEnabled: false,
     purchasePrice: undefined,
     salePrice: undefined,
     minPrice: undefined
   }
   formRef.value?.resetFields()
+}
+
+const onSerialEnabledChange = (val: boolean) => {
+  if (val) {
+    formData.value.batchEnabled = true
+  }
 }
 </script>

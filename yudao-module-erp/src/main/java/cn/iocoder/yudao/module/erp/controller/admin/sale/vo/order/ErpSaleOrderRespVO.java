@@ -156,6 +156,12 @@ public class ErpSaleOrderRespVO {
         @Schema(description = "产品单位名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "盒")
         private String productUnitName;
 
+        @Schema(description = "是否启用批次管理")
+        private Boolean batchEnabled;
+
+        @Schema(description = "是否启用序列号管理")
+        private Boolean serialEnabled;
+
         @Schema(description = "库存数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal stockCount; // 该字段仅仅在“详情”和“编辑”时使用
 

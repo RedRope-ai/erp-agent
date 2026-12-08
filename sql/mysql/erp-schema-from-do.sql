@@ -147,6 +147,8 @@ CREATE TABLE `erp_product` (
   `remark` varchar(1024) NULL DEFAULT NULL,
   `expiry_day` int NULL DEFAULT NULL,
   `weight` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `batch_enabled` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否启用批次管理：入库必须填批次号',
+  `serial_enabled` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否启用序列号管理：出入库必须逐个登记序列号',
   `purchase_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `sale_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `min_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
@@ -785,6 +787,24 @@ CREATE TABLE `erp_supplier` (
   `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `erp_supplier_product`;
+CREATE TABLE `erp_supplier_product` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `supplier_id` bigint NOT NULL COMMENT '供应商编号',
+  `product_id` bigint NOT NULL COMMENT '产品编号',
+  `supply_price` decimal(24,6) DEFAULT NULL COMMENT '协议供货价，为空则用产品档案的采购价',
+  `remark` varchar(255) DEFAULT '' COMMENT '备注',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_erp_supplier_product` (`tenant_id`, `supplier_id`, `product_id`),
+  KEY `idx_erp_supplier_product_product` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ERP 供应商供货产品';
 
 DROP TABLE IF EXISTS `erp_warehouse`;
 CREATE TABLE `erp_warehouse` (

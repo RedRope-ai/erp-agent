@@ -16,6 +16,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductUnitDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.product.ErpProductMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseInService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseOrderService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseReturnService;
@@ -48,6 +49,8 @@ public class ErpProductServiceImpl implements ErpProductService {
 
     @Resource
     private ErpProductMapper productMapper;
+    @Resource
+    private ErpSupplierProductMapper supplierProductMapper;
     @Resource
     private ErpProductCategoryService productCategoryService;
     @Resource
@@ -133,6 +136,7 @@ public class ErpProductServiceImpl implements ErpProductService {
             throw exception(PRODUCT_DELETE_FAIL_STOCK_CHECK_EXISTS);
         }
         // 删除
+        supplierProductMapper.deleteByProductIdPhysical(id);
         productMapper.deleteById(id);
     }
 

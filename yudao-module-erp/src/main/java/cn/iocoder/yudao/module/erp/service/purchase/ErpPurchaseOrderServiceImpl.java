@@ -11,9 +11,11 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
@@ -31,6 +33,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
@@ -67,6 +70,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     private ErpStockService stockService;
     @Resource
     private ErpWarehouseService warehouseService;
+    @Resource
+    private ErpSupplierProductMapper supplierProductMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,6 +80,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(createReqVO.getItems());
         // 1.2 校验供应商
         supplierService.validateSupplier(createReqVO.getSupplierId());
+        validateSupplierProducts(createReqVO.getSupplierId(), createReqVO.getItems());
         // 1.3 校验结算账户
         if (createReqVO.getAccountId() != null) {
             accountService.validateAccount(createReqVO.getAccountId());
@@ -112,6 +118,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         }
         // 1.4 校验订单项的有效性
         List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(updateReqVO.getItems());
+        validateSupplierProducts(updateReqVO.getSupplierId(), updateReqVO.getItems());
 
         // 2.1 更新订单
         ErpPurchaseOrderDO updateObj = BeanUtils.toBean(updateReqVO, ErpPurchaseOrderDO.class);
@@ -237,6 +244,24 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         purchaseOrderItemMapper.updateById(new ErpPurchaseOrderItemDO().setId(item.getId())
                 .setClosedCount(nvl(item.getClosedCount()).add(remain)));
         return remain;
+    }
+
+    private void validateSupplierProducts(Long supplierId, List<ErpPurchaseOrderSaveReqVO.Item> items) {
+        if (supplierId == null || CollUtil.isEmpty(items)) {
+            return;
+        }
+        Set<Long> allowed = convertSet(
+                supplierProductMapper.selectListBySupplierId(supplierId), ErpSupplierProductDO::getProductId);
+        if (CollUtil.isEmpty(allowed)) {
+            return; // 未配置供货范围，不限制
+        }
+        for (ErpPurchaseOrderSaveReqVO.Item item : items) {
+            if (!allowed.contains(item.getProductId())) {
+                ErpProductDO product = productService.getProduct(item.getProductId());
+                throw exception(PURCHASE_ORDER_PRODUCT_NOT_IN_SUPPLIER,
+                        product != null ? product.getName() : String.valueOf(item.getProductId()));
+            }
+        }
     }
 
     private List<ErpPurchaseOrderItemDO> validatePurchaseOrderItems(List<ErpPurchaseOrderSaveReqVO.Item> list) {

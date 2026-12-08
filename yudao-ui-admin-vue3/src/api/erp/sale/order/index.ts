@@ -44,6 +44,8 @@ export interface SaleOrderItemVO {
   totalPrice: number
   remark?: string
   warehouseId?: number
+  batchEnabled?: boolean
+  serialEnabled?: boolean
 }
 
 // ERP 销售订单 API

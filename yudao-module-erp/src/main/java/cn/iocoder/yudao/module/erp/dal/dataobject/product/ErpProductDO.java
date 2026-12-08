@@ -71,6 +71,14 @@ public class ErpProductDO extends BaseDO {
      */
     private BigDecimal weight;
     /**
+     * 是否启用批次管理
+     */
+    private Boolean batchEnabled;
+    /**
+     * 是否启用序列号管理
+     */
+    private Boolean serialEnabled;
+    /**
      * 采购价格，单位：元
      */
     private BigDecimal purchasePrice;

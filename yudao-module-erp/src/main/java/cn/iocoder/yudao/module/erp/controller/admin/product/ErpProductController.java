@@ -12,8 +12,11 @@ import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProduc
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ProductSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
+import cn.hutool.core.collection.CollUtil;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -29,11 +32,17 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertList;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.filterList;
 
 @Tag(name = "管理后台 - ERP 产品")
 @RestController
@@ -43,6 +52,8 @@ public class ErpProductController {
 
     @Resource
     private ErpProductService productService;
+    @Resource
+    private ErpSupplierService supplierService;
 
     @PostMapping("/create")
     @Operation(summary = "创建产品")
@@ -85,14 +96,34 @@ public class ErpProductController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得产品精简列表", description = "只包含被开启的产品，主要用于前端的下拉选项")
-    public CommonResult<List<ErpProductRespVO>> getProductSimpleList() {
+    @Operation(summary = "获得产品精简列表", description = "只包含被开启的产品，可按供应商过滤")
+    @Parameter(name = "supplierId", description = "供应商编号，传了则只返回该供应商可供的产品")
+    public CommonResult<List<ErpProductRespVO>> getProductSimpleList(
+            @RequestParam(value = "supplierId", required = false) Long supplierId) {
         List<ErpProductRespVO> list = productService.getProductVOListByStatus(CommonStatusEnum.ENABLE.getStatus());
+        Map<Long, BigDecimal> supplyPriceMap = Collections.emptyMap();
+        if (supplierId != null) {
+            List<ErpSupplierProductDO> relations = supplierService.getSupplierProductList(supplierId);
+            if (CollUtil.isNotEmpty(relations)) {
+                Set<Long> allowed = convertSet(relations, ErpSupplierProductDO::getProductId);
+                Map<Long, BigDecimal> prices = new HashMap<>();
+                relations.forEach(relation -> {
+                    if (relation.getSupplyPrice() != null) {
+                        prices.put(relation.getProductId(), relation.getSupplyPrice());
+                    }
+                });
+                supplyPriceMap = prices;
+                list = filterList(list, product -> allowed.contains(product.getId()));
+            }
+        }
+        Map<Long, BigDecimal> prices = supplyPriceMap;
         return success(convertList(list, product -> new ErpProductRespVO().setId(product.getId())
                 .setName(product.getName()).setBarCode(product.getBarCode())
                 .setCategoryId(product.getCategoryId()).setCategoryName(product.getCategoryName())
                 .setUnitId(product.getUnitId()).setUnitName(product.getUnitName())
-                .setPurchasePrice(product.getPurchasePrice()).setSalePrice(product.getSalePrice()).setMinPrice(product.getMinPrice())));
+                .setPurchasePrice(product.getPurchasePrice()).setSalePrice(product.getSalePrice()).setMinPrice(product.getMinPrice())
+                .setBatchEnabled(product.getBatchEnabled()).setSerialEnabled(product.getSerialEnabled())
+                .setSupplyPrice(prices.get(product.getId()))));
     }
 
     @GetMapping("/export-excel")

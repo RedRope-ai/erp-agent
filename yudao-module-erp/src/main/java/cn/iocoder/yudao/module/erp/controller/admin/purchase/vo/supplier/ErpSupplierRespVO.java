@@ -10,6 +10,7 @@ import org.apache.fesod.sheet.annotation.ExcelProperty;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "管理后台 - ERP 供应商 Response VO")
 @Data
@@ -80,5 +81,8 @@ public class ErpSupplierRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
+
+    @Schema(description = "供货产品编号数组", example = "[4001,4002]")
+    private List<Long> productIds;
 
 }

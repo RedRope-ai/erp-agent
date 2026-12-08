@@ -7,6 +7,8 @@
 --   sql/mysql/erp-phase2-batch-serial.sql
 --   sql/mysql/erp-phase2-batch-serial-menu.sql
 --   sql/mysql/erp-phase2-doc-no-unique.sql
+--   sql/mysql/erp-phase2.5-product-flag.sql
+--   sql/mysql/erp-demo-data.sql
 -- 已按最新 erp-schema-from-do.sql 重建的库不必再跑本脚本（结构已含这些列和表）。
 SET NAMES utf8mb4;
 

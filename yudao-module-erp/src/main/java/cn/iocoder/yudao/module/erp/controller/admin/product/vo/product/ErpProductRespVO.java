@@ -57,6 +57,14 @@ public class ErpProductRespVO {
     @ExcelProperty("基础重量（kg）")
     private BigDecimal weight;
 
+    @Schema(description = "是否启用批次管理")
+    @ExcelProperty("批次管理")
+    private Boolean batchEnabled;
+
+    @Schema(description = "是否启用序列号管理")
+    @ExcelProperty("序列号管理")
+    private Boolean serialEnabled;
+
     @Schema(description = "采购价格，单位：元", example = "10.30")
     @ExcelProperty("采购价格，单位：元")
     private BigDecimal purchasePrice;
@@ -72,5 +80,8 @@ public class ErpProductRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
+
+    @Schema(description = "供应商协议价，仅在按供应商查询时返回")
+    private BigDecimal supplyPrice;
 
 }

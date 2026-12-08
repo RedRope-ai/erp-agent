@@ -99,7 +99,7 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="批次" min-width="150">
+      <el-table-column v-if="hasBatchColumn" label="批次" min-width="150">
         <template #default="{ row }">
           <el-form-item class="mb-0px!">
             <el-select
@@ -108,6 +108,7 @@
               filterable
               allow-create
               default-first-option
+              :disabled="!row.batchEnabled"
               placeholder="空=FIFO"
               class="!w-100%"
               @focus="loadBatches(row)"
@@ -123,10 +124,14 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="序列号" min-width="160">
+      <el-table-column v-if="hasSerialColumn" label="序列号" min-width="170">
         <template #default="{ row }">
           <el-form-item class="mb-0px!">
-            <el-input v-model="row.serialNos" placeholder="逗号分隔，可选" />
+            <el-input
+              v-model="row.serialNos"
+              :disabled="!row.serialEnabled"
+              :placeholder="row.serialEnabled ? '必填，逗号分隔' : '该产品未启用序列号'"
+            />
           </el-form-item>
         </template>
       </el-table-column>
@@ -238,6 +243,8 @@ const formRules = reactive({
 const formRef = ref() // 表单 Ref
 const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
 const defaultWarehouse = ref<WarehouseVO>() // 默认仓库
+const hasBatchColumn = computed(() => formData.value.some((r) => r.batchEnabled))
+const hasSerialColumn = computed(() => formData.value.some((r) => r.serialEnabled))
 
 /** 初始化设置出库项 */
 watch(

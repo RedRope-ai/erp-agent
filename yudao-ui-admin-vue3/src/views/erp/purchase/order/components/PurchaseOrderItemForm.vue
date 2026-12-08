@@ -23,7 +23,7 @@
               <el-option
                 v-for="item in productList"
                 :key="item.id"
-                :label="item.name"
+                :label="item.supplyPrice != null ? `${item.name}（协议价 ${item.supplyPrice}）` : item.name"
                 :value="item.id"
               />
             </el-select>
@@ -217,6 +217,7 @@ import {
 const props = defineProps<{
   items: any[]
   disabled?: boolean
+  supplierId?: number
 }>()
 const formLoading = ref(false) // 表单的加载中
 const formData = ref<any[]>([])
@@ -320,7 +321,7 @@ const onChangeProduct = (productId, row) => {
     row.productUnitId = product.unitId
     row.productUnitName = product.unitName
     row.productBarCode = product.barCode
-    row.productPrice = product.purchasePrice
+    row.productPrice = product.supplyPrice ?? product.purchasePrice
   }
   // 加载库存
   setStockCount(row)
@@ -350,9 +351,18 @@ const validate = () => {
 const emit = defineEmits(['import'])
 defineExpose({ validate })
 
+const loadProducts = async () => {
+  const supplierId = props.supplierId
+  const list = await ProductApi.getProductSimpleList(supplierId)
+  if (props.supplierId === supplierId) {
+    productList.value = list
+  }
+}
+
+watch(() => props.supplierId, () => loadProducts(), { immediate: true })
+
 /** 初始化 */
 onMounted(async () => {
-  productList.value = await ProductApi.getProductSimpleList()
   warehouseList.value = await WarehouseApi.getWarehouseSimpleList()
   defaultWarehouse.value = warehouseList.value.find((item) => item.defaultStatus)
   formData.value.forEach((item) => {

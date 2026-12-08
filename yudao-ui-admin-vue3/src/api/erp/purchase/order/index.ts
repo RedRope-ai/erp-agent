@@ -43,6 +43,8 @@ export interface PurchaseOrderItemVO {
   totalPrice: number
   remark?: string
   warehouseId?: number
+  batchEnabled?: boolean
+  serialEnabled?: boolean
 }
 
 // ERP 采购订单 API

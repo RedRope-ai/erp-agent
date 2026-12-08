@@ -4,7 +4,9 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.serial.ErpSerialNumberPageReqVO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpSerialNumberDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.product.ErpProductMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpSerialNumberMapper;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpSerialStatusEnum;
 import jakarta.annotation.Resource;
@@ -30,12 +32,14 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
 
     @Resource
     private ErpSerialNumberMapper serialNumberMapper;
+    @Resource
+    private ErpProductMapper productMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void inbound(Long productId, Long warehouseId, String batchNo, String serialNos,
                         BigDecimal count, Integer bizType, Long bizId, Long bizItemId) {
-        List<String> serialList = parseSerialNos(serialNos);
+        List<String> serialList = requireSerialsIfEnabled(productId, serialNos, count);
         if (CollUtil.isEmpty(serialList)) {
             return;
         }
@@ -68,7 +72,7 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
     @Transactional(rollbackFor = Exception.class)
     public void outbound(Long productId, Long warehouseId, String serialNos, BigDecimal count,
                          Integer bizType, Long bizId, Long bizItemId) {
-        List<String> serialList = parseSerialNos(serialNos);
+        List<String> serialList = requireSerialsIfEnabled(productId, serialNos, count);
         if (CollUtil.isEmpty(serialList)) {
             return;
         }
@@ -121,6 +125,22 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
     @Override
     public PageResult<ErpSerialNumberDO> getSerialNumberPage(ErpSerialNumberPageReqVO pageReqVO) {
         return serialNumberMapper.selectPage(pageReqVO);
+    }
+
+    private List<String> requireSerialsIfEnabled(Long productId, String serialNos, BigDecimal count) {
+        List<String> serialList = parseSerialNos(serialNos);
+        ErpProductDO product = productMapper.selectById(productId);
+        boolean serialRequired = product != null && Boolean.TRUE.equals(product.getSerialEnabled());
+        if (!serialRequired) {
+            return serialList;
+        }
+        if (count == null || count.stripTrailingZeros().scale() > 0) {
+            throw exception(SERIAL_NUMBER_COUNT_NOT_INTEGER, product.getName());
+        }
+        if (CollUtil.isEmpty(serialList)) {
+            throw exception(SERIAL_NUMBER_REQUIRED, product.getName());
+        }
+        return serialList;
     }
 
     static List<String> parseSerialNos(String serialNos) {

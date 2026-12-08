@@ -29,6 +29,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_030_101_012, "关单失败，没有可关闭的剩余数量");
     ErrorCode PURCHASE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_030_101_013, "反审核失败，订单已关单");
     ErrorCode PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN = new ErrorCode(1_030_101_014, "关单失败，存在未审核的采购入库单{}，请先审核或作废");
+    ErrorCode PURCHASE_ORDER_PRODUCT_NOT_IN_SUPPLIER = new ErrorCode(1_030_101_015, "产品【{}】不在该供应商的供货范围内");
 
     // ========== ERP 采购入库（1-030-102-000） ==========
     ErrorCode PURCHASE_IN_NOT_EXISTS = new ErrorCode(1_030_102_000, "采购入库单不存在");
@@ -147,6 +148,9 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SERIAL_NUMBER_COUNT_NOT_MATCH = new ErrorCode(1_030_404_008, "序列号个数({})必须等于出入库数量({})");
     ErrorCode SERIAL_NUMBER_UNAPPROVE_FAIL = new ErrorCode(1_030_404_009, "序列号({})状态不允许反审");
     ErrorCode SERIAL_NUMBER_WAREHOUSE_NOT_MATCH = new ErrorCode(1_030_404_010, "序列号({})仓库与出库仓库不一致");
+    ErrorCode BATCH_NO_REQUIRED = new ErrorCode(1_030_404_011, "产品【{}】启用了批次管理，请填写批次号");
+    ErrorCode SERIAL_NUMBER_REQUIRED = new ErrorCode(1_030_404_012, "产品【{}】启用了序列号管理，请填写序列号");
+    ErrorCode SERIAL_NUMBER_COUNT_NOT_INTEGER = new ErrorCode(1_030_404_013, "产品【{}】启用了序列号管理，数量必须为整数");
 
     // ========== ERP 产品 1-030-500-000 ==========
     ErrorCode PRODUCT_NOT_EXISTS = new ErrorCode(1_030_500_000, "产品不存在");

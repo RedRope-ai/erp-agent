@@ -46,6 +46,12 @@ public class ProductSaveReqVO {
     @Schema(description = "基础重量（kg）", example = "1.00")
     private BigDecimal weight;
 
+    @Schema(description = "是否启用批次管理", example = "false")
+    private Boolean batchEnabled;
+
+    @Schema(description = "是否启用序列号管理", example = "false")
+    private Boolean serialEnabled;
+
     @Schema(description = "采购价格，单位：元", example = "10.30")
     private BigDecimal purchasePrice;
 

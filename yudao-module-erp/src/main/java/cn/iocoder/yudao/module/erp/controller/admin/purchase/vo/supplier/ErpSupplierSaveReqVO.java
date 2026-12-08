@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Schema(description = "管理后台 - ERP 供应商新增/修改 Request VO")
 @Data
@@ -67,5 +68,8 @@ public class ErpSupplierSaveReqVO {
 
     @Schema(description = "开户地址", example = "兴业银行浦东支行")
     private String bankAddress;
+
+    @Schema(description = "供货产品编号数组", example = "[4001,4002]")
+    private List<Long> productIds;
 
 }

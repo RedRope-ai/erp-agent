@@ -33,6 +33,7 @@
               filterable
               placeholder="请选择供应商"
               class="!w-1/1"
+              @change="onChangeSupplier"
             >
               <el-option
                 v-for="item in supplierList"
@@ -66,6 +67,7 @@
             <PurchaseOrderItemForm
               ref="itemFormRef"
               :items="formData.items"
+              :supplier-id="formData.supplierId"
               :disabled="disabled"
               @import="openImportForm"
             />
@@ -190,6 +192,23 @@ const formRef = ref() // 表单 Ref
 const supplierList = ref<SupplierVO[]>([]) // 供应商列表
 const accountList = ref<AccountVO[]>([]) // 账户列表
 const userList = ref<UserApi.UserVO[]>([]) // 用户列表
+const previousSupplierId = ref<number | undefined>()
+
+const onChangeSupplier = async () => {
+  const hasFilledItems = formData.value.items?.some((item) => item.productId)
+  if (!hasFilledItems) {
+    previousSupplierId.value = formData.value.supplierId
+    return
+  }
+  try {
+    await message.confirm('更换供应商会清空已填的产品明细，是否继续？')
+  } catch {
+    formData.value.supplierId = previousSupplierId.value
+    return
+  }
+  formData.value.items = []
+  previousSupplierId.value = formData.value.supplierId
+}
 
 /** 子表的表单 */
 const subTabsName = ref('item')
@@ -240,6 +259,7 @@ const open = async (type: string, id?: number) => {
       formLoading.value = false
     }
   }
+  previousSupplierId.value = formData.value.supplierId
   // 加载供应商列表
   supplierList.value = await SupplierApi.getSupplierSimpleList()
   // 加载用户列表
@@ -294,6 +314,7 @@ const resetForm = () => {
     items: [] as PurchaseOrderItemVO[],
     no: undefined
   }
+  previousSupplierId.value = undefined
   formRef.value?.resetFields()
 }
 </script>

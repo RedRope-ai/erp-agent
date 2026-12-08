@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupp
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import jakarta.validation.Valid;
 
 import java.util.Collection;
@@ -101,5 +102,13 @@ public interface ErpSupplierService {
      * @return 导入结果
      */
     ErpImportRespVO importSupplierList(List<ErpSupplierImportExcelVO> list, boolean updateSupport);
+
+    /**
+     * 获得供应商供货产品列表
+     *
+     * @param supplierId 供应商编号
+     * @return 供货产品列表
+     */
+    List<ErpSupplierProductDO> getSupplierProductList(Long supplierId);
 
 }

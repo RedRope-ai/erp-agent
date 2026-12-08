@@ -84,6 +84,12 @@
         prop="minPrice"
         :formatter="erpPriceTableColumnFormatter"
       />
+      <el-table-column label="批次管理" prop="batchEnabled" width="100" align="center">
+        <template #default="{ row }">{{ row.batchEnabled ? '是' : '否' }}</template>
+      </el-table-column>
+      <el-table-column label="序列号管理" prop="serialEnabled" width="110" align="center">
+        <template #default="{ row }">{{ row.serialEnabled ? '是' : '否' }}</template>
+      </el-table-column>
       <el-table-column label="状态" align="center" prop="status">
         <template #default="scope">
           <dict-tag :type="DICT_TYPE.COMMON_STATUS" :value="scope.row.status" />

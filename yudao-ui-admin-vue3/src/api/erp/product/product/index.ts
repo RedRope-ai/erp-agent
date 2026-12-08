@@ -13,6 +13,9 @@ export interface ProductVO {
   remark: string // 产品备注
   expiryDay: number // 保质期天数
   weight: number // 重量（kg）
+  batchEnabled?: boolean // 是否启用批次管理
+  serialEnabled?: boolean // 是否启用序列号管理
+  supplyPrice?: number // 供应商协议价，仅按供应商查询时返回
   purchasePrice: number // 采购价格，单位：元
   salePrice: number // 销售价格，单位：元
   minPrice: number // 最低价格，单位：元
@@ -26,8 +29,8 @@ export const ProductApi = {
   },
 
   // 查询产品精简列表
-  getProductSimpleList: async () => {
-    return await request.get({ url: `/erp/product/simple-list` })
+  getProductSimpleList: async (supplierId?: number) => {
+    return await request.get({ url: `/erp/product/simple-list`, params: { supplierId } })
   },
 
   // 查询产品详情

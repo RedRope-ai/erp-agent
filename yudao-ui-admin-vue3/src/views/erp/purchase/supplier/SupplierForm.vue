@@ -61,6 +61,26 @@
             />
           </el-form-item>
         </el-col>
+        <el-col :span="24">
+          <el-form-item label="供货产品" prop="productIds">
+            <el-select
+              v-model="formData.productIds"
+              multiple
+              filterable
+              collapse-tags
+              collapse-tags-tooltip
+              placeholder="不选表示该供应商不限制供货品类"
+              class="!w-1/1"
+            >
+              <el-option
+                v-for="item in productList"
+                :key="item.id"
+                :label="`${item.name}（${item.barCode}）`"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
         <el-col :span="12">
           <el-form-item label="纳税人识别号" prop="taxNo">
             <el-input v-model="formData.taxNo" placeholder="请输入纳税人识别号" />
@@ -108,6 +128,7 @@
 <script setup lang="ts">
 import { getIntDictOptions, DICT_TYPE } from '@/utils/dict'
 import { SupplierApi, SupplierVO } from '@/api/erp/purchase/supplier'
+import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { CommonStatusEnum } from '@/utils/constants'
 
 /** ERP  表单 */
@@ -135,8 +156,10 @@ const formData = ref({
   taxPercent: undefined as number | undefined,
   bankName: undefined as string | undefined,
   bankAccount: undefined as string | undefined,
-  bankAddress: undefined as string | undefined
+  bankAddress: undefined as string | undefined,
+  productIds: [] as number[]
 })
+const productList = ref<ProductVO[]>([])
 const formRules = reactive({
   name: [{ required: true, message: '名称不能为空', trigger: 'blur' }],
   status: [{ required: true, message: '开启状态不能为空', trigger: 'blur' }],
@@ -150,11 +173,14 @@ const open = async (type: string, id?: number) => {
   dialogTitle.value = t('action.' + type)
   formType.value = type
   resetForm()
+  productList.value = await ProductApi.getProductSimpleList()
   // 修改时，设置数据
   if (id) {
     formLoading.value = true
     try {
       formData.value = await SupplierApi.getSupplier(id)
+      formData.value.productIds = formData.value.productIds ?? []
+      formData.value.productIds = formData.value.productIds ?? []
     } finally {
       formLoading.value = false
     }
@@ -203,7 +229,8 @@ const resetForm = () => {
     taxPercent: undefined,
     bankName: undefined,
     bankAccount: undefined,
-    bankAddress: undefined
+    bankAddress: undefined,
+    productIds: []
   }
   formRef.value?.resetFields()
 }

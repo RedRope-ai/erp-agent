@@ -1,16 +1,21 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.order.ErpPurchaseOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -23,6 +28,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_IN;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_PRODUCT_NOT_IN_SUPPLIER;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED;
@@ -51,6 +57,32 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpProductService productService;
     @Mock
     private ErpStockService stockService;
+    @Mock
+    private ErpWarehouseService warehouseService;
+    @Mock
+    private ErpSupplierService supplierService;
+    @Mock
+    private ErpSupplierProductMapper supplierProductMapper;
+
+    @Test
+    public void testCreatePurchaseOrder_productNotInSupplier() {
+        ErpPurchaseOrderSaveReqVO.Item item = new ErpPurchaseOrderSaveReqVO.Item()
+                .setWarehouseId(2L).setProductId(4010L).setProductUnitId(1L)
+                .setProductPrice(BigDecimal.ONE).setCount(BigDecimal.ONE);
+        ErpPurchaseOrderSaveReqVO reqVO = new ErpPurchaseOrderSaveReqVO()
+                .setSupplierId(2001L).setItems(List.of(item));
+        when(warehouseService.validWarehouseList(any())).thenReturn(Collections.emptyList());
+        when(productService.validProductList(any())).thenReturn(List.of(
+                new ErpProductDO().setId(4010L).setName("联想笔记本").setUnitId(1L)));
+        when(supplierService.validateSupplier(2001L)).thenReturn(new ErpSupplierDO().setId(2001L));
+        when(supplierProductMapper.selectListBySupplierId(2001L)).thenReturn(List.of(
+                new ErpSupplierProductDO().setProductId(4001L)));
+        when(productService.getProduct(4010L)).thenReturn(new ErpProductDO().setId(4010L).setName("联想笔记本"));
+
+        assertServiceException(() -> purchaseOrderService.createPurchaseOrder(reqVO),
+                PURCHASE_ORDER_PRODUCT_NOT_IN_SUPPLIER, "联想笔记本");
+        verify(purchaseOrderMapper, never()).insert(any(ErpPurchaseOrderDO.class));
+    }
 
     @Test
     public void testUpdatePurchaseOrderInCount_sameValueDifferentScale() {

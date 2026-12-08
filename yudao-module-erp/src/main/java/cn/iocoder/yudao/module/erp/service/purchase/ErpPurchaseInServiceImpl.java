@@ -6,6 +6,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
@@ -223,12 +224,19 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                 ErpPurchaseOrderItemDO::getId);
         Integer bizType = approve ? ErpStockRecordBizTypeEnum.PURCHASE_IN.getType()
                 : ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType();
+        Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
+                convertSet(purchaseInItems, ErpPurchaseInItemDO::getProductId));
         purchaseInItems.forEach(purchaseInItem -> {
             ErpPurchaseOrderItemDO orderItem = orderItemMap.get(purchaseInItem.getOrderItemId());
             boolean fromInTransit = orderItem == null || orderItem.getWarehouseId() != null;
             BigDecimal count = approve ? purchaseInItem.getCount() : purchaseInItem.getCount().negate();
             List<ErpStockBatchAllocation> allocations;
             if (approve) {
+                ErpProductRespVO product = productMap.get(purchaseInItem.getProductId());
+                if (product != null && Boolean.TRUE.equals(product.getBatchEnabled())
+                        && StrUtil.isBlank(purchaseInItem.getBatchNo())) {
+                    throw exception(BATCH_NO_REQUIRED, product.getName());
+                }
                 allocations = stockBatchService.increaseOnInbound(purchaseInItem.getProductId(),
                         purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), purchaseInItem.getBatchNo());
                 purchaseInItemMapper.updateById(new ErpPurchaseInItemDO().setId(purchaseInItem.getId())
