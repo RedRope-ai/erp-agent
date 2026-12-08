@@ -1,5 +1,5 @@
 <template>
-  <Dialog :title="dialogTitle" v-model="dialogVisible">
+  <Dialog :title="dialogTitle" v-model="dialogVisible" width="800px">
     <el-form
       ref="formRef"
       :model="formData"
@@ -62,23 +62,52 @@
           </el-form-item>
         </el-col>
         <el-col :span="24">
-          <el-form-item label="供货产品" prop="productIds">
-            <el-select
-              v-model="formData.productIds"
-              multiple
-              filterable
-              collapse-tags
-              collapse-tags-tooltip
-              placeholder="不选表示该供应商不限制供货品类"
-              class="!w-1/1"
-            >
-              <el-option
-                v-for="item in productList"
-                :key="item.id"
-                :label="`${item.name}（${item.barCode}）`"
-                :value="item.id"
-              />
-            </el-select>
+          <el-form-item label="供货产品">
+            <div class="w-full">
+              <el-table :data="formData.products" border size="small">
+                <el-table-column label="产品" min-width="260">
+                  <template #default="{ row }">
+                    <el-select
+                      v-model="row.productId"
+                      filterable
+                      clearable
+                      placeholder="请选择产品"
+                      class="!w-1/1"
+                    >
+                      <el-option
+                        v-for="item in availableProducts(row)"
+                        :key="item.id"
+                        :label="`${item.name}（${item.barCode}）`"
+                        :value="item.id"
+                      />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="协议价" width="160">
+                  <template #default="{ row }">
+                    <el-input-number
+                      v-model="row.supplyPrice"
+                      :min="0"
+                      :precision="2"
+                      controls-position="right"
+                      placeholder="留空=未约定"
+                      class="!w-1/1"
+                    />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="70" align="center">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="removeProductRow($index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <div class="mt-8px flex items-center justify-between">
+                <el-button link type="primary" @click="addProductRow">+ 添加产品</el-button>
+                <span class="text-12px text-gray-400">
+                  不添加表示该供应商不限制供货品类，下单时可选择任意产品
+                </span>
+              </div>
+            </div>
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -157,7 +186,7 @@ const formData = ref({
   bankName: undefined as string | undefined,
   bankAccount: undefined as string | undefined,
   bankAddress: undefined as string | undefined,
-  productIds: [] as number[]
+  products: [] as Array<{ productId?: number; supplyPrice?: number }>
 })
 const productList = ref<ProductVO[]>([])
 const formRules = reactive({
@@ -166,6 +195,22 @@ const formRules = reactive({
   sort: [{ required: true, message: '排序不能为空', trigger: 'blur' }]
 })
 const formRef = ref() // 表单 Ref
+
+/** 产品下拉只列还没被其他行选走的产品 */
+const availableProducts = (currentRow: any) => {
+  const picked = new Set(
+    formData.value.products.map((p) => p.productId).filter((id) => id != null)
+  )
+  return productList.value.filter((p) => p.id === currentRow.productId || !picked.has(p.id))
+}
+
+const addProductRow = () => {
+  formData.value.products.push({ productId: undefined, supplyPrice: undefined })
+}
+
+const removeProductRow = (index: number) => {
+  formData.value.products.splice(index, 1)
+}
 
 /** 打开弹窗 */
 const open = async (type: string, id?: number) => {
@@ -179,8 +224,10 @@ const open = async (type: string, id?: number) => {
     formLoading.value = true
     try {
       formData.value = await SupplierApi.getSupplier(id)
-      formData.value.productIds = formData.value.productIds ?? []
-      formData.value.productIds = formData.value.productIds ?? []
+      formData.value.products = (formData.value.products ?? []).map((p) => ({
+        productId: p.productId,
+        supplyPrice: p.supplyPrice
+      }))
     } finally {
       formLoading.value = false
     }
@@ -196,7 +243,12 @@ const submitForm = async () => {
   // 提交请求
   formLoading.value = true
   try {
-    const data = formData.value as unknown as SupplierVO
+    const data = {
+      ...formData.value,
+      products: formData.value.products
+        .filter((p) => p.productId != null)
+        .map((p) => ({ productId: p.productId, supplyPrice: p.supplyPrice }))
+    } as unknown as SupplierVO
     if (formType.value === 'create') {
       await SupplierApi.createSupplier(data)
       message.success(t('common.createSuccess'))
@@ -230,7 +282,7 @@ const resetForm = () => {
     bankName: undefined,
     bankAccount: undefined,
     bankAddress: undefined,
-    productIds: []
+    products: []
   }
   formRef.value?.resetFields()
 }

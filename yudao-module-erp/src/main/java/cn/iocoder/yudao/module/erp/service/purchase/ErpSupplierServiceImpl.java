@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProduc
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierImportExcelVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierProductRespVO;
+import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierProductSaveVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
@@ -29,11 +30,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
-import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
@@ -59,7 +58,7 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
     public Long createSupplier(ErpSupplierSaveReqVO createReqVO) {
         ErpSupplierDO supplier = BeanUtils.toBean(createReqVO, ErpSupplierDO.class);
         supplierMapper.insert(supplier);
-        saveSupplierProducts(supplier.getId(), createReqVO.getProductIds());
+        saveSupplierProducts(supplier.getId(), createReqVO.getProducts());
         return supplier.getId();
     }
 
@@ -71,9 +70,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         // 更新
         ErpSupplierDO updateObj = BeanUtils.toBean(updateReqVO, ErpSupplierDO.class);
         supplierMapper.updateById(updateObj);
-        // productIds 为 null 表示不修改关系，为空数组表示清空
-        if (updateReqVO.getProductIds() != null) {
-            saveSupplierProducts(updateReqVO.getId(), updateReqVO.getProductIds());
+        // products 为 null 表示不修改关系，为空数组表示清空
+        if (updateReqVO.getProducts() != null) {
+            saveSupplierProducts(updateReqVO.getId(), updateReqVO.getProducts());
         }
     }
 
@@ -92,24 +91,22 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
     }
 
     /**
-     * 整表替换供货关系。同一产品保留原协议价，避免表单只提交 productIds 时把演示价冲掉。
+     * 整表替换供货关系，协议价以提交为准
      */
-    private void saveSupplierProducts(Long supplierId, List<Long> productIds) {
-        Map<Long, ErpSupplierProductDO> oldMap = convertMap(
-                supplierProductMapper.selectListBySupplierId(supplierId), ErpSupplierProductDO::getProductId);
+    private void saveSupplierProducts(Long supplierId, List<ErpSupplierProductSaveVO> products) {
         supplierProductMapper.deleteBySupplierIdPhysical(supplierId);
-        if (CollUtil.isEmpty(productIds)) {
+        if (CollUtil.isEmpty(products)) {
             return;
         }
-        productIds.stream().filter(Objects::nonNull).distinct().forEach(productId -> {
-            ErpSupplierProductDO old = oldMap.get(productId);
-            supplierProductMapper.insert(ErpSupplierProductDO.builder()
-                    .supplierId(supplierId)
-                    .productId(productId)
-                    .supplyPrice(old != null ? old.getSupplyPrice() : null)
-                    .remark(old != null ? old.getRemark() : null)
-                    .build());
-        });
+        products.stream()
+                .filter(p -> p != null && p.getProductId() != null)
+                .collect(Collectors.toMap(ErpSupplierProductSaveVO::getProductId, p -> p, (a, b) -> b, LinkedHashMap::new))
+                .values()
+                .forEach(p -> supplierProductMapper.insert(ErpSupplierProductDO.builder()
+                        .supplierId(supplierId)
+                        .productId(p.getProductId())
+                        .supplyPrice(p.getSupplyPrice())
+                        .build()));
     }
 
     @Override

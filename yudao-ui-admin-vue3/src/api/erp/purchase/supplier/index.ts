@@ -17,8 +17,13 @@ export interface SupplierVO {
   bankName: string // 开户行
   bankAccount: string // 开户账号
   bankAddress: string // 开户地址
-  productIds?: number[] // 供货产品编号
+  products?: SupplierProductSaveVO[] // 供货产品明细
   productCount?: number // 供货产品数量，0 表示未配置
+}
+
+export interface SupplierProductSaveVO {
+  productId?: number
+  supplyPrice?: number
 }
 
 export interface SupplierProductVO {

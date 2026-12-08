@@ -16,7 +16,7 @@
       <el-table v-else-if="list.length > 0" :data="list" border max-height="520">
         <el-table-column label="产品名称" prop="productName" min-width="180" show-overflow-tooltip />
         <el-table-column label="条码" prop="barCode" width="100" />
-        <el-table-column label="规格" prop="standard" min-width="120" show-overflow-tooltip />
+        <el-table-column label="规格" prop="standard" min-width="150" show-overflow-tooltip />
         <el-table-column label="分类" prop="categoryName" width="100" />
         <el-table-column label="单位" prop="unitName" width="70" align="center" />
         <el-table-column label="协议价" width="100" align="right">
@@ -34,7 +34,7 @@
             <span v-else :class="diffClass(row)">{{ diffText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="管理" width="110" align="center">
+        <el-table-column label="批次/序列号" width="140" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.batchEnabled" size="small" class="mr-4px">批次</el-tag>
             <el-tag v-if="row.serialEnabled" size="small" type="warning">序列号</el-tag>

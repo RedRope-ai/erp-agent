@@ -21,11 +21,11 @@ VALUES
 INSERT IGNORE INTO `erp_product_category`
   (`id`, `parent_id`, `name`, `code`, `sort`, `status`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
 VALUES
-  (1101, 0, '粮油食品', 'GRAIN', 1, 0, '1', NOW(), '1', NOW(), b'0', 1),
-  (1102, 0, '办公用品', 'OFFICE', 2, 0, '1', NOW(), '1', NOW(), b'0', 1),
-  (1103, 0, '电子设备', 'ELEC', 3, 0, '1', NOW(), '1', NOW(), b'0', 1),
-  (1104, 0, '五金耗材', 'HARDWARE', 4, 0, '1', NOW(), '1', NOW(), b'0', 1),
-  (1105, 0, '日用百货', 'DAILY', 5, 0, '1', NOW(), '1', NOW(), b'0', 1);
+  (1101, 0, '粮油食品', 'GRAIN', 2, 0, '1', NOW(), '1', NOW(), b'0', 1),
+  (1102, 0, '办公用品', 'OFFICE', 3, 0, '1', NOW(), '1', NOW(), b'0', 1),
+  (1103, 0, '电子设备', 'ELEC', 4, 0, '1', NOW(), '1', NOW(), b'0', 1),
+  (1104, 0, '五金耗材', 'HARDWARE', 5, 0, '1', NOW(), '1', NOW(), b'0', 1),
+  (1105, 0, '日用百货', 'DAILY', 6, 0, '1', NOW(), '1', NOW(), b'0', 1);
 
 -- ========== 仓库 ==========
 INSERT IGNORE INTO `erp_warehouse`
@@ -64,11 +64,11 @@ INSERT IGNORE INTO `erp_product`
    `purchase_price`, `sale_price`, `min_price`,
    `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
 VALUES
-  (4001, '农夫山泉饮用天然水 550ml', 'SP002', 1101, 1, 0, '550ml/瓶', '', 365, 0, b'1', b'0', 1.20, 2.00, 1.60, '1', NOW(), '1', NOW(), b'0', 1),
-  (4002, '康师傅红烧牛肉面', 'SP003', 1101, 1001, 0, '105g/包', '', 180, 0, b'1', b'0', 3.20, 5.00, 4.00, '1', NOW(), '1', NOW(), b'0', 1),
+  (4001, '农夫山泉饮用天然水 550ml', 'SP002', 1, 1, 0, '550ml/瓶', '', 365, 0, b'1', b'0', 1.20, 2.00, 1.60, '1', NOW(), '1', NOW(), b'0', 1),
+  (4002, '康师傅红烧牛肉面', 'SP003', 1, 1001, 0, '105g/包', '', 180, 0, b'1', b'0', 3.20, 5.00, 4.00, '1', NOW(), '1', NOW(), b'0', 1),
   (4003, '金龙鱼食用调和油 5L', 'SP004', 1101, 1, 0, '5L/瓶', '', 540, 0, b'1', b'0', 58.00, 79.90, 69.00, '1', NOW(), '1', NOW(), b'0', 1),
   (4004, '五常大米 10kg', 'SP005', 1101, 1001, 0, '10kg/包', '', 365, 0, b'1', b'0', 55.00, 79.00, 65.00, '1', NOW(), '1', NOW(), b'0', 1),
-  (4005, '蒙牛纯牛奶 250ml×24', 'SP006', 1101, 1002, 0, '24盒/箱', '', 180, 0, b'1', b'0', 42.00, 58.00, 48.00, '1', NOW(), '1', NOW(), b'0', 1),
+  (4005, '蒙牛纯牛奶 250ml×24', 'SP006', 1, 1002, 0, '24盒/箱', '', 180, 0, b'1', b'0', 42.00, 58.00, 48.00, '1', NOW(), '1', NOW(), b'0', 1),
   (4006, 'A4 复印纸 70g 500张', 'SP007', 1102, 1001, 0, '500张/包', '', NULL, 0, b'0', b'0', 18.00, 26.00, 21.00, '1', NOW(), '1', NOW(), b'0', 1),
   (4007, '晨光中性笔 0.5mm', 'SP008', 1102, 1007, 0, '0.5mm/支', '', NULL, 0, b'0', b'0', 0.80, 2.00, 1.20, '1', NOW(), '1', NOW(), b'0', 1),
   (4008, '得力订书机 12号', 'SP009', 1102, 1004, 0, '12号/个', '', NULL, 0, b'0', b'0', 12.00, 22.00, 16.00, '1', NOW(), '1', NOW(), b'0', 1),
@@ -88,3 +88,14 @@ VALUES
 -- INSERT IGNORE 不会更新已有行，重跑脚本时把分类名、2006 供应商名改到位
 UPDATE `erp_product_category` SET `name` = '粮油食品', `code` = 'GRAIN' WHERE `id` = 1101 AND `tenant_id` = 1;
 UPDATE `erp_supplier` SET `name` = '广州百佳综合百货批发中心', `remark` = '日用百货、办公耗材' WHERE `id` = 2006 AND `tenant_id` = 1;
+
+-- 水、牛奶、方便面属于食品饮料，粮油只留大米和食用油
+UPDATE `erp_product` SET `category_id` = 1
+WHERE `id` IN (4001, 4002, 4005) AND `tenant_id` = 1;
+
+-- 分类排序撞了，1101 挪到 2，其余顺延
+UPDATE `erp_product_category` SET `sort` = 2 WHERE `id` = 1101 AND `tenant_id` = 1;
+UPDATE `erp_product_category` SET `sort` = 3 WHERE `id` = 1102 AND `tenant_id` = 1;
+UPDATE `erp_product_category` SET `sort` = 4 WHERE `id` = 1103 AND `tenant_id` = 1;
+UPDATE `erp_product_category` SET `sort` = 5 WHERE `id` = 1104 AND `tenant_id` = 1;
+UPDATE `erp_product_category` SET `sort` = 6 WHERE `id` = 1105 AND `tenant_id` = 1;

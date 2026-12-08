@@ -5,6 +5,7 @@ import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
 import cn.iocoder.yudao.framework.common.validation.Telephone;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -69,7 +70,8 @@ public class ErpSupplierSaveReqVO {
     @Schema(description = "开户地址", example = "兴业银行浦东支行")
     private String bankAddress;
 
-    @Schema(description = "供货产品编号数组", example = "[4001,4002]")
-    private List<Long> productIds;
+    @Schema(description = "供货产品明细数组")
+    @Valid
+    private List<ErpSupplierProductSaveVO> products;
 
 }
