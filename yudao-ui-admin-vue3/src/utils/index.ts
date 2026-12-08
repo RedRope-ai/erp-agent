@@ -477,6 +477,20 @@ export const erpPriceMultiply = (price: number, count: number) => {
   return parseFloat((price * count).toFixed(ERP_PRICE_DIGIT))
 }
 
+/** 【ERP】解析序列号文本，规则与后端 parseSerialNos 一致 */
+export const erpParseSerialNos = (serialNos?: string): string[] => {
+  if (serialNos == null || serialNos === '') {
+    return []
+  }
+  const list = serialNos
+    .replace(/，/g, ',')
+    .replace(/[\r\n]+/g, ',')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+  return Array.from(new Set(list))
+}
+
 /**
  * 【ERP】百分比计算，四舍五入保留两位小数
  *

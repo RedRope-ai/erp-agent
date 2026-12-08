@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.amount;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
@@ -280,7 +281,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             return;
         }
         if (receiptPrice.compareTo(saleOut.getTotalPrice()) > 0) {
-            throw exception(SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED, receiptPrice,  saleOut.getTotalPrice());
+            throw exception(SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED, amount(receiptPrice), amount(saleOut.getTotalPrice()));
         }
         saleOutMapper.updateById(new ErpSaleOutDO().setId(id).setReceiptPrice(receiptPrice));
     }

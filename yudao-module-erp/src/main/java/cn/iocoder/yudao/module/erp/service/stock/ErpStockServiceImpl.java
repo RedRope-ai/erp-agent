@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.function.ToIntFunction;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.qty;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE2;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_IN_TRANSIT_NOT_ENOUGH;
@@ -72,7 +73,7 @@ public class ErpStockServiceImpl implements ErpStockService {
             BigDecimal available = available(stock);
             if (!NEGATIVE_STOCK_COUNT_ENABLE && available.add(count).compareTo(BigDecimal.ZERO) < 0) {
                 throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
-                        warehouseService.getWarehouse(warehouseId).getName(), available, count);
+                        warehouseService.getWarehouse(warehouseId).getName(), qty(available), qty(count));
             }
         }
 
@@ -93,7 +94,7 @@ public class ErpStockServiceImpl implements ErpStockService {
         BigDecimal available = available(stock);
         if (available.compareTo(count) < 0) {
             throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
-                    warehouseService.getWarehouse(warehouseId).getName(), available, count);
+                    warehouseService.getWarehouse(warehouseId).getName(), qty(available), qty(count));
         }
         updateOrThrow(productId, warehouseId, id -> stockMapper.increaseReservedCount(id, count),
                 STOCK_COUNT_NEGATIVE2);
@@ -190,7 +191,7 @@ public class ErpStockServiceImpl implements ErpStockService {
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (!NEGATIVE_STOCK_COUNT_ENABLE && available(stock).compareTo(count) < 0) {
             throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
-                    warehouseService.getWarehouse(warehouseId).getName(), available(stock), count.negate());
+                    warehouseService.getWarehouse(warehouseId).getName(), qty(available(stock)), qty(count.negate()));
         }
         updateOrThrow(productId, warehouseId,
                 id -> stockMapper.updateUnreceiveToInTransit(id, count, NEGATIVE_STOCK_COUNT_ENABLE),

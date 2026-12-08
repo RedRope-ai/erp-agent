@@ -181,7 +181,8 @@ import { SaleOutApi, SaleOutVO } from '@/api/erp/sale/out'
 import SaleOutItemForm from './components/SaleOutItemForm.vue'
 import { CustomerApi, CustomerVO } from '@/api/erp/sale/customer'
 import { AccountApi, AccountVO } from '@/api/erp/finance/account'
-import { erpPriceInputFormatter, erpPriceMultiply } from '@/utils'
+import { ElMessageBox } from 'element-plus'
+import { escapeHtml, erpPriceInputFormatter, erpPriceMultiply } from '@/utils'
 import SaleOrderOutEnableList from '@/views/erp/sale/order/components/SaleOrderOutEnableList.vue'
 import { SaleOrderItemVO, SaleOrderVO } from '@/api/erp/sale/order'
 import * as UserApi from '@/api/system/user'
@@ -306,6 +307,7 @@ const submitForm = async () => {
   // 校验表单
   await formRef.value.validate()
   await itemFormRef.value.validate()
+  if (!(await confirmSerialMismatch())) return
   // 提交请求
   formLoading.value = true
   try {
@@ -322,6 +324,28 @@ const submitForm = async () => {
     emit('success')
   } finally {
     formLoading.value = false
+  }
+}
+
+/** 序列号数量和数量不一致时给个提醒，不阻断 */
+const confirmSerialMismatch = async () => {
+  const warnings: string[] = itemFormRef.value?.getSerialCountWarnings?.() ?? []
+  if (warnings.length === 0) return true
+  const html =
+    '<div>以下明细的序列号数量与数量不一致，保存后审批时会被拦截：</div>' +
+    '<ul style="margin:8px 0 0 16px;padding:0">' +
+    warnings.map((w) => `<li style="margin-bottom:4px">${escapeHtml(w)}</li>`).join('') +
+    '</ul>'
+  try {
+    await ElMessageBox.confirm(html, '序列号数量不一致', {
+      dangerouslyUseHTMLString: true,
+      confirmButtonText: '仍要保存',
+      cancelButtonText: '返回修改',
+      type: 'warning'
+    })
+    return true
+  } catch {
+    return false
   }
 }
 

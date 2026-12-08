@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.qty;
 
 /**
  * ERP 序列号 Service 实现
@@ -157,7 +158,7 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
     private static void validateSerialCount(BigDecimal count, List<String> serialList) {
         if (count == null || count.stripTrailingZeros().scale() > 0
                 || count.intValue() != serialList.size()) {
-            throw exception(SERIAL_NUMBER_COUNT_NOT_MATCH, serialList.size(), count);
+            throw exception(SERIAL_NUMBER_COUNT_NOT_MATCH, serialList.size(), qty(count));
         }
     }
 
