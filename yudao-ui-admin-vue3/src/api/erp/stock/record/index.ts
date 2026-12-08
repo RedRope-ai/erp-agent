@@ -7,6 +7,8 @@ export interface StockRecordVO {
   warehouseId: number // 仓库编号
   count: number // 出入库数量
   totalCount: number // 总库存量
+  costPrice?: number // 本次单位成本
+  costAmount?: number // 本次成本金额
   bizType: number // 业务类型
   bizId: number // 业务编号
   bizItemId: number // 业务项编号

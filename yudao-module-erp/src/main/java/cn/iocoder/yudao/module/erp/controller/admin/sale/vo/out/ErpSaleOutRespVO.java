@@ -137,6 +137,12 @@ public class ErpSaleOutRespVO {
         @Schema(description = "序列号，逗号分隔")
         private String serialNos;
 
+        @Schema(description = "出库单位成本")
+        private BigDecimal costPrice;
+
+        @Schema(description = "出库成本金额")
+        private BigDecimal costAmount;
+
         // ========== 关联字段 ==========
 
         @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "巧克力")

@@ -15,6 +15,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -128,12 +129,20 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         stockMoveItems.forEach(stockMoveItem -> {
             BigDecimal fromCount = approve ? stockMoveItem.getCount().negate() : stockMoveItem.getCount();
             BigDecimal toCount = approve ? stockMoveItem.getCount() : stockMoveItem.getCount().negate();
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+            ErpStockRecordCreateReqBO fromBO = new ErpStockRecordCreateReqBO(
                     stockMoveItem.getProductId(), stockMoveItem.getFromWarehouseId(), fromCount,
-                    fromBizType, stockMoveItem.getMoveId(), stockMoveItem.getId(), stockMove.getNo()));
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+                    fromBizType, stockMoveItem.getMoveId(), stockMoveItem.getId(), stockMove.getNo());
+            ErpStockRecordCreateReqBO toBO = new ErpStockRecordCreateReqBO(
                     stockMoveItem.getProductId(), stockMoveItem.getToWarehouseId(), toCount,
-                    toBizType, stockMoveItem.getMoveId(), stockMoveItem.getId(), stockMove.getNo()));
+                    toBizType, stockMoveItem.getMoveId(), stockMoveItem.getId(), stockMove.getNo());
+            if (approve) {
+                ErpStockCostSnapshot fromSnap = stockRecordService.createStockRecord(fromBO);
+                toBO.setCostPrice(fromSnap.getCostPrice());
+                stockRecordService.createStockRecord(toBO);
+            } else {
+                stockRecordService.createStockRecord(toBO);
+                stockRecordService.createStockRecord(fromBO);
+            }
         });
     }
 

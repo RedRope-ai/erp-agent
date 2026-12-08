@@ -130,9 +130,11 @@ public class ErpStockInServiceImpl implements ErpStockInService {
                 : ErpStockRecordBizTypeEnum.OTHER_IN_CANCEL.getType();
         stockInItems.forEach(stockInItem -> {
             BigDecimal count = approve ? stockInItem.getCount() : stockInItem.getCount().negate();
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
                     stockInItem.getProductId(), stockInItem.getWarehouseId(), count,
-                    bizType, stockInItem.getInId(), stockInItem.getId(), stockIn.getNo()));
+                    bizType, stockInItem.getInId(), stockInItem.getId(), stockIn.getNo());
+            recordBO.setCostPrice(stockInItem.getProductPrice());
+            stockRecordService.createStockRecord(recordBO);
         });
     }
 

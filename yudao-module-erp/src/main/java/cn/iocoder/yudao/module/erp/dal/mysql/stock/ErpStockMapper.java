@@ -36,6 +36,10 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
     }
 
     default int updateCountIncrement(Long id, BigDecimal count, boolean negativeEnable) {
+        return updateCountIncrement(id, count, negativeEnable, null);
+    }
+
+    default int updateCountIncrement(Long id, BigDecimal count, boolean negativeEnable, BigDecimal unitCost) {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id);
         if (count.compareTo(BigDecimal.ZERO) > 0) {
@@ -46,6 +50,9 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
                 updateWrapper.apply("count - IFNULL(reserved_count, 0) >= {0}", count.abs());
             }
             updateWrapper.setSql("count = count - " + count.abs().toPlainString());
+        }
+        if (unitCost != null) {
+            updateWrapper.set(ErpStockDO::getUnitCost, unitCost);
         }
         return update(null, updateWrapper);
     }
@@ -78,42 +85,72 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
     }
 
     default int updateShipFromReserved(Long id, BigDecimal count, boolean negativeEnable) {
+        return updateShipFromReserved(id, count, negativeEnable, null);
+    }
+
+    default int updateShipFromReserved(Long id, BigDecimal count, boolean negativeEnable, BigDecimal unitCost) {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id)
                 .ge(ErpStockDO::getReservedCount, count);
         if (!negativeEnable) {
             updateWrapper.ge(ErpStockDO::getCount, count);
         }
-        return update(null, updateWrapper.setSql(
-                "reserved_count = reserved_count - " + count.toPlainString()
-                        + ", count = count - " + count.toPlainString()));
+        updateWrapper.setSql("reserved_count = reserved_count - " + count.toPlainString()
+                + ", count = count - " + count.toPlainString());
+        if (unitCost != null) {
+            updateWrapper.set(ErpStockDO::getUnitCost, unitCost);
+        }
+        return update(null, updateWrapper);
     }
 
     default int updateUnshipToReserved(Long id, BigDecimal count) {
-        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+        return updateUnshipToReserved(id, count, null);
+    }
+
+    default int updateUnshipToReserved(Long id, BigDecimal count, BigDecimal unitCost) {
+        LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id)
                 .setSql("reserved_count = reserved_count + " + count.toPlainString()
-                        + ", count = count + " + count.toPlainString()));
+                        + ", count = count + " + count.toPlainString());
+        if (unitCost != null) {
+            updateWrapper.set(ErpStockDO::getUnitCost, unitCost);
+        }
+        return update(null, updateWrapper);
     }
 
     default int updateReceiveFromInTransit(Long id, BigDecimal count) {
-        return update(null, new LambdaUpdateWrapper<ErpStockDO>()
+        return updateReceiveFromInTransit(id, count, null);
+    }
+
+    default int updateReceiveFromInTransit(Long id, BigDecimal count, BigDecimal unitCost) {
+        LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id)
                 .ge(ErpStockDO::getInTransitCount, count)
                 .setSql("in_transit_count = in_transit_count - " + count.toPlainString()
-                        + ", count = count + " + count.toPlainString()));
+                        + ", count = count + " + count.toPlainString());
+        if (unitCost != null) {
+            updateWrapper.set(ErpStockDO::getUnitCost, unitCost);
+        }
+        return update(null, updateWrapper);
     }
 
     default int updateUnreceiveToInTransit(Long id, BigDecimal count, boolean negativeEnable) {
+        return updateUnreceiveToInTransit(id, count, negativeEnable, null);
+    }
+
+    default int updateUnreceiveToInTransit(Long id, BigDecimal count, boolean negativeEnable, BigDecimal unitCost) {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id)
                 .ge(ErpStockDO::getCount, count);
         if (!negativeEnable) {
             updateWrapper.apply("count - IFNULL(reserved_count, 0) >= {0}", count);
         }
-        return update(null, updateWrapper.setSql(
-                "in_transit_count = in_transit_count + " + count.toPlainString()
-                        + ", count = count - " + count.toPlainString()));
+        updateWrapper.setSql("in_transit_count = in_transit_count + " + count.toPlainString()
+                + ", count = count - " + count.toPlainString());
+        if (unitCost != null) {
+            updateWrapper.set(ErpStockDO::getUnitCost, unitCost);
+        }
+        return update(null, updateWrapper);
     }
 
     default BigDecimal selectSumByProductId(Long productId) {

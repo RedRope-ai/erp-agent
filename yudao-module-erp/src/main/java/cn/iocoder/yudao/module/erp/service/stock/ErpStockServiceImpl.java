@@ -6,7 +6,10 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageR
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockMapper;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpStockCostCalculator;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -28,6 +31,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_RESERVE
  */
 @Service
 @Validated
+@Slf4j
 public class ErpStockServiceImpl implements ErpStockService {
 
     /**
@@ -68,6 +72,12 @@ public class ErpStockServiceImpl implements ErpStockService {
 
     @Override
     public BigDecimal updateStockCountIncrement(Long productId, Long warehouseId, BigDecimal count) {
+        return applyCountChange(productId, warehouseId, count, null).getCountAfter();
+    }
+
+    @Override
+    public ErpStockCostSnapshot applyCountChange(Long productId, Long warehouseId, BigDecimal count,
+                                                 BigDecimal costPrice) {
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (count.compareTo(BigDecimal.ZERO) < 0) {
             BigDecimal available = available(stock);
@@ -76,13 +86,40 @@ public class ErpStockServiceImpl implements ErpStockService {
                         warehouseService.getWarehouse(warehouseId).getName(), qty(available), qty(count));
             }
         }
-
-        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE);
+        BigDecimal qty = count.abs();
+        BigDecimal oldCount = nvl(stock.getCount());
+        BigDecimal oldCost = nvl(stock.getUnitCost());
+        BigDecimal snapshotPrice;
+        BigDecimal newUnitCost;
+        if (count.compareTo(BigDecimal.ZERO) > 0) {
+            if (costPrice != null) {
+                snapshotPrice = costPrice;
+                newUnitCost = ErpStockCostCalculator.weightedAverage(oldCount, oldCost, qty, costPrice);
+            } else {
+                log.info("库存成本跳过加权入库：productId={}, warehouseId={}, count={}", productId, warehouseId, count);
+                snapshotPrice = oldCost;
+                newUnitCost = null;
+            }
+        } else if (count.compareTo(BigDecimal.ZERO) < 0) {
+            if (costPrice != null) {
+                snapshotPrice = costPrice;
+                newUnitCost = ErpStockCostCalculator.reverseWeightedAverage(oldCount, oldCost, qty, costPrice);
+            } else {
+                snapshotPrice = oldCost;
+                newUnitCost = ErpStockCostCalculator.unitCostAfterOutbound(oldCount, oldCost, qty);
+            }
+        } else {
+            return new ErpStockCostSnapshot(oldCost, BigDecimal.ZERO, oldCount, oldCost);
+        }
+        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE, newUnitCost);
         if (updateCount == 0) {
             throw exception(STOCK_COUNT_NEGATIVE2, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName());
         }
-        return nvl(stock.getCount()).add(count);
+        BigDecimal countAfter = oldCount.add(count);
+        BigDecimal unitAfter = newUnitCost != null ? newUnitCost : oldCost;
+        return new ErpStockCostSnapshot(snapshotPrice, ErpStockCostCalculator.costAmount(qty, snapshotPrice),
+                countAfter, unitAfter);
     }
 
     @Override
@@ -142,60 +179,104 @@ public class ErpStockServiceImpl implements ErpStockService {
     }
 
     @Override
-    public void shipFromReserved(Long productId, Long warehouseId, BigDecimal count) {
+    public ErpStockCostSnapshot shipFromReserved(Long productId, Long warehouseId, BigDecimal count) {
         if (!positive(count)) {
-            return;
+            ErpStockDO stock = getOrCreateStock(productId, warehouseId);
+            return snapshot(nvl(stock.getUnitCost()), BigDecimal.ZERO, nvl(stock.getCount()), nvl(stock.getUnitCost()));
         }
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (nvl(stock.getReservedCount()).compareTo(count) < 0) {
             throw exception(STOCK_RESERVED_NOT_ENOUGH, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName());
         }
+        BigDecimal costPrice = nvl(stock.getUnitCost());
+        BigDecimal newUnitCost = ErpStockCostCalculator.unitCostAfterOutbound(stock.getCount(), stock.getUnitCost(), count);
         updateOrThrow(productId, warehouseId,
-                id -> stockMapper.updateShipFromReserved(id, count, NEGATIVE_STOCK_COUNT_ENABLE),
+                id -> stockMapper.updateShipFromReserved(id, count, NEGATIVE_STOCK_COUNT_ENABLE, newUnitCost),
                 STOCK_RESERVED_NOT_ENOUGH);
+        return snapshot(costPrice, ErpStockCostCalculator.costAmount(count, costPrice),
+                nvl(stock.getCount()).subtract(count), newUnitCost);
     }
 
     @Override
-    public void unshipToReserved(Long productId, Long warehouseId, BigDecimal count) {
+    public ErpStockCostSnapshot unshipToReserved(Long productId, Long warehouseId, BigDecimal count,
+                                                 BigDecimal originalOutboundCost) {
         if (!positive(count)) {
-            return;
+            ErpStockDO stock = getOrCreateStock(productId, warehouseId);
+            return snapshot(nvl(stock.getUnitCost()), BigDecimal.ZERO, nvl(stock.getCount()), nvl(stock.getUnitCost()));
         }
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
-        int updateCount = stockMapper.updateUnshipToReserved(stock.getId(), count);
+        BigDecimal oldCount = nvl(stock.getCount());
+        BigDecimal snapshotPrice = originalOutboundCost != null ? originalOutboundCost : nvl(stock.getUnitCost());
+        BigDecimal newUnitCost = oldCount.compareTo(BigDecimal.ZERO) == 0
+                ? ErpStockCostCalculator.nvl(originalOutboundCost)
+                : nvl(stock.getUnitCost());
+        int updateCount = stockMapper.updateUnshipToReserved(stock.getId(), count, newUnitCost);
         if (updateCount == 0) {
             throw exception(STOCK_COUNT_NEGATIVE2, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName());
         }
+        return snapshot(snapshotPrice, ErpStockCostCalculator.costAmount(count, snapshotPrice),
+                oldCount.add(count), newUnitCost);
     }
 
     @Override
-    public void receiveFromInTransit(Long productId, Long warehouseId, BigDecimal count) {
+    public ErpStockCostSnapshot receiveFromInTransit(Long productId, Long warehouseId, BigDecimal count,
+                                                     BigDecimal inboundUnitCost) {
         if (!positive(count)) {
-            return;
+            ErpStockDO stock = getOrCreateStock(productId, warehouseId);
+            return snapshot(nvl(stock.getUnitCost()), BigDecimal.ZERO, nvl(stock.getCount()), nvl(stock.getUnitCost()));
         }
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (nvl(stock.getInTransitCount()).compareTo(count) < 0) {
             throw exception(STOCK_IN_TRANSIT_NOT_ENOUGH, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName());
         }
-        updateOrThrow(productId, warehouseId, id -> stockMapper.updateReceiveFromInTransit(id, count),
+        BigDecimal snapshotPrice;
+        BigDecimal newUnitCost;
+        if (inboundUnitCost != null) {
+            snapshotPrice = inboundUnitCost;
+            newUnitCost = ErpStockCostCalculator.weightedAverage(stock.getCount(), stock.getUnitCost(),
+                    count, inboundUnitCost);
+        } else {
+            log.info("库存成本跳过加权入库：productId={}, warehouseId={}, count={}", productId, warehouseId, count);
+            snapshotPrice = nvl(stock.getUnitCost());
+            newUnitCost = null;
+        }
+        updateOrThrow(productId, warehouseId,
+                id -> stockMapper.updateReceiveFromInTransit(id, count, newUnitCost),
                 STOCK_IN_TRANSIT_NOT_ENOUGH);
+        return snapshot(snapshotPrice, ErpStockCostCalculator.costAmount(count, snapshotPrice),
+                nvl(stock.getCount()).add(count), newUnitCost != null ? newUnitCost : nvl(stock.getUnitCost()));
     }
 
     @Override
-    public void unreceiveToInTransit(Long productId, Long warehouseId, BigDecimal count) {
+    public ErpStockCostSnapshot unreceiveToInTransit(Long productId, Long warehouseId, BigDecimal count,
+                                                     BigDecimal originalInboundCost) {
         if (!positive(count)) {
-            return;
+            ErpStockDO stock = getOrCreateStock(productId, warehouseId);
+            return snapshot(nvl(stock.getUnitCost()), BigDecimal.ZERO, nvl(stock.getCount()), nvl(stock.getUnitCost()));
         }
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (!NEGATIVE_STOCK_COUNT_ENABLE && available(stock).compareTo(count) < 0) {
             throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
                     warehouseService.getWarehouse(warehouseId).getName(), qty(available(stock)), qty(count.negate()));
         }
+        BigDecimal snapshotPrice;
+        BigDecimal newUnitCost;
+        if (originalInboundCost != null) {
+            snapshotPrice = originalInboundCost;
+            newUnitCost = ErpStockCostCalculator.reverseWeightedAverage(stock.getCount(), stock.getUnitCost(),
+                    count, originalInboundCost);
+        } else {
+            snapshotPrice = nvl(stock.getUnitCost());
+            newUnitCost = ErpStockCostCalculator.unitCostAfterOutbound(stock.getCount(), stock.getUnitCost(), count);
+        }
         updateOrThrow(productId, warehouseId,
-                id -> stockMapper.updateUnreceiveToInTransit(id, count, NEGATIVE_STOCK_COUNT_ENABLE),
+                id -> stockMapper.updateUnreceiveToInTransit(id, count, NEGATIVE_STOCK_COUNT_ENABLE, newUnitCost),
                 STOCK_COUNT_NEGATIVE2);
+        return snapshot(snapshotPrice, ErpStockCostCalculator.costAmount(count, snapshotPrice),
+                nvl(stock.getCount()).subtract(count), newUnitCost);
     }
 
     private void updateOrThrow(Long productId, Long warehouseId, ToIntFunction<Long> updater,
@@ -218,7 +299,8 @@ public class ErpStockServiceImpl implements ErpStockService {
                 .setWarehouseId(warehouseId)
                 .setCount(BigDecimal.ZERO)
                 .setReservedCount(BigDecimal.ZERO)
-                .setInTransitCount(BigDecimal.ZERO);
+                .setInTransitCount(BigDecimal.ZERO)
+                .setUnitCost(BigDecimal.ZERO);
         try {
             stockMapper.insert(stock);
             return stock;
@@ -241,6 +323,11 @@ public class ErpStockServiceImpl implements ErpStockService {
 
     private static BigDecimal available(ErpStockDO stock) {
         return stock.getAvailable();
+    }
+
+    private static ErpStockCostSnapshot snapshot(BigDecimal costPrice, BigDecimal costAmount,
+                                                 BigDecimal countAfter, BigDecimal unitCostAfter) {
+        return new ErpStockCostSnapshot(costPrice, costAmount, countAfter, unitCostAfter);
     }
 
 }

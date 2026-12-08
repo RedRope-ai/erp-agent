@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.erp.service.stock;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.stock.ErpStockPageReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 
 import java.math.BigDecimal;
 
@@ -59,6 +60,16 @@ public interface ErpStockService {
     BigDecimal updateStockCountIncrement(Long productId, Long warehouseId, BigDecimal count);
 
     /**
+     * 按符号增减现存量并处理单位成本。
+     * <p>
+     * count &gt; 0 且 costPrice 非空：按 costPrice 移动加权入库；<br>
+     * count &gt; 0 且 costPrice 为空：只加数量，不改 unit_cost；<br>
+     * count &lt; 0 且 costPrice 非空：按原入库价倒回加权；<br>
+     * count &lt; 0 且 costPrice 为空：出库，unit_cost 不变（剩余 0 则清零）。
+     */
+    ErpStockCostSnapshot applyCountChange(Long productId, Long warehouseId, BigDecimal count, BigDecimal costPrice);
+
+    /**
      * 销售预占：增加 reserved_count，现存量不变。按可用量条件更新。
      */
     void reserve(Long productId, Long warehouseId, BigDecimal count);
@@ -79,23 +90,31 @@ public interface ErpStockService {
     void removeInTransit(Long productId, Long warehouseId, BigDecimal count);
 
     /**
-     * 销售出库：同时减少 reserved_count 与 count。
+     * 销售出库：同时减少 reserved_count 与 count。出库不改变平均单价，剩余 0 则清零。
+     *
+     * @return 出库前单价与成本金额
      */
-    void shipFromReserved(Long productId, Long warehouseId, BigDecimal count);
+    ErpStockCostSnapshot shipFromReserved(Long productId, Long warehouseId, BigDecimal count);
 
     /**
      * 销售出库反审：恢复 count，加回 reserved_count。
+     * originalOutboundCost 在库存已被出尽时用于重设 unit_cost。
      */
-    void unshipToReserved(Long productId, Long warehouseId, BigDecimal count);
+    ErpStockCostSnapshot unshipToReserved(Long productId, Long warehouseId, BigDecimal count,
+                                          BigDecimal originalOutboundCost);
 
     /**
-     * 采购入库：减少 in_transit_count，增加 count。
+     * 采购入库：减少 in_transit_count，增加 count，并按 inboundUnitCost 移动加权。
+     * inboundUnitCost 为空则只改数量。
      */
-    void receiveFromInTransit(Long productId, Long warehouseId, BigDecimal count);
+    ErpStockCostSnapshot receiveFromInTransit(Long productId, Long warehouseId, BigDecimal count,
+                                              BigDecimal inboundUnitCost);
 
     /**
-     * 采购入库反审：回滚在途与现存量。
+     * 采购入库反审：回滚在途与现存量，并按原入库价倒回加权。
+     * originalInboundCost 为空则只改数量（剩余 0 仍清零 unit_cost）。
      */
-    void unreceiveToInTransit(Long productId, Long warehouseId, BigDecimal count);
+    ErpStockCostSnapshot unreceiveToInTransit(Long productId, Long warehouseId, BigDecimal count,
+                                              BigDecimal originalInboundCost);
 
 }

@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockRecordDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockRecordMapper;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,8 +36,10 @@ public class ErpStockRecordServiceImplTest extends BaseMockitoUnitTest {
     public void testCreateStockRecord_totalCountIsReSelectedCount() {
         ErpStockRecordCreateReqBO reqBO = new ErpStockRecordCreateReqBO(
                 1L, 2L, new BigDecimal("5"), 70, 8L, 81L, "CGRK001");
-        when(stockService.updateStockCountIncrement(1L, 2L, new BigDecimal("5")))
-                .thenReturn(new BigDecimal("10"));
+        when(stockService.applyCountChange(1L, 2L, new BigDecimal("5"), null))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("2"), new BigDecimal("10.000000"),
+                        new BigDecimal("15"), new BigDecimal("2")));
         when(stockService.getStock(1L, 2L))
                 .thenReturn(new ErpStockDO().setCount(new BigDecimal("15")));
         when(stockRecordMapper.insert(any(ErpStockRecordDO.class))).thenReturn(1);
@@ -44,11 +47,13 @@ public class ErpStockRecordServiceImplTest extends BaseMockitoUnitTest {
         stockRecordService.createStockRecord(reqBO);
 
         InOrder inOrder = inOrder(stockService, stockRecordMapper);
-        inOrder.verify(stockService).updateStockCountIncrement(1L, 2L, new BigDecimal("5"));
+        inOrder.verify(stockService).applyCountChange(1L, 2L, new BigDecimal("5"), null);
         inOrder.verify(stockService).getStock(1L, 2L);
         ArgumentCaptor<ErpStockRecordDO> captor = ArgumentCaptor.forClass(ErpStockRecordDO.class);
         inOrder.verify(stockRecordMapper).insert(captor.capture());
         assertEquals(new BigDecimal("15"), captor.getValue().getTotalCount());
+        assertEquals(new BigDecimal("2"), captor.getValue().getCostPrice());
+        assertEquals(new BigDecimal("10.000000"), captor.getValue().getCostAmount());
     }
 
 }

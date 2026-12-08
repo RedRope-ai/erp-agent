@@ -3,7 +3,7 @@
 -- 官方文档里的 erp SQL 压缩包不在开源仓库中，这里不使用那份脚本。
 -- 字符串长度、decimal(24,6)、普通索引是为了能启动而取的保守定义，可能和未公开的官方脚本不一致。
 -- 每张表额外有 tenant_id：实体没有该字段，但 TenantDatabaseInterceptor 对未标 @TenantIgnore 的表会拼上租户条件。
--- erp_stock：count 现存量、reserved_count 预占、in_transit_count 在途。可用量不落库，available = count - reserved_count。
+-- erp_stock：count 现存量、reserved_count 预占、in_transit_count 在途、unit_cost 仓库行移动加权。可用量不落库，available = count - reserved_count。
 -- 唯一约束 (product_id, warehouse_id, tenant_id, deleted) 防止同一租户产品+仓库并发插入两行。
 SET NAMES utf8mb4;
 
@@ -240,6 +240,8 @@ CREATE TABLE `erp_purchase_in_items` (
   `batch_no` varchar(64) NULL DEFAULT NULL,
   `serial_nos` varchar(2048) NULL DEFAULT NULL,
   `batch_allocations` varchar(2048) NULL DEFAULT NULL,
+  `cost_price` decimal(24,6) DEFAULT NULL,
+  `cost_amount` decimal(24,6) DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -461,6 +463,8 @@ CREATE TABLE `erp_sale_out_items` (
   `batch_no` varchar(64) NULL DEFAULT NULL,
   `serial_nos` varchar(2048) NULL DEFAULT NULL,
   `batch_allocations` varchar(2048) NULL DEFAULT NULL,
+  `cost_price` decimal(24,6) DEFAULT NULL,
+  `cost_amount` decimal(24,6) DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -531,6 +535,7 @@ CREATE TABLE `erp_stock` (
   `count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `reserved_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `in_transit_count` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `unit_cost` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -752,6 +757,8 @@ CREATE TABLE `erp_stock_record` (
   `biz_item_id` bigint NULL DEFAULT NULL,
   `biz_no` varchar(64) NULL DEFAULT NULL,
   `batch_no` varchar(64) NULL DEFAULT NULL,
+  `cost_price` decimal(24,6) DEFAULT NULL,
+  `cost_amount` decimal(24,6) DEFAULT NULL,
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',

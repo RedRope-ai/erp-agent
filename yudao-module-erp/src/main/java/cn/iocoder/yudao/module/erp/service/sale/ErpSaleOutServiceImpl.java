@@ -25,6 +25,7 @@ import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -254,15 +255,23 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
                     bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo());
             recordBO.setBatchNo(recordBatchNo);
             if (fromReserved) {
+                ErpStockCostSnapshot snapshot;
                 if (approve) {
-                    stockService.shipFromReserved(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
-                            saleOutItem.getCount());
+                    snapshot = stockService.shipFromReserved(saleOutItem.getProductId(),
+                            saleOutItem.getWarehouseId(), saleOutItem.getCount());
+                    saleOutItemMapper.updateById(new ErpSaleOutItemDO().setId(saleOutItem.getId())
+                            .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
                 } else {
-                    stockService.unshipToReserved(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
-                            saleOutItem.getCount());
+                    snapshot = stockService.unshipToReserved(saleOutItem.getProductId(),
+                            saleOutItem.getWarehouseId(), saleOutItem.getCount(), saleOutItem.getCostPrice());
                 }
-                stockRecordService.createStockRecordAfterStockUpdated(recordBO);
+                stockRecordService.createStockRecordAfterStockUpdated(recordBO.fillCost(snapshot));
+            } else if (approve) {
+                ErpStockCostSnapshot snapshot = stockRecordService.createStockRecord(recordBO);
+                saleOutItemMapper.updateById(new ErpSaleOutItemDO().setId(saleOutItem.getId())
+                        .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
             } else {
+                recordBO.setCostPrice(saleOutItem.getCostPrice());
                 stockRecordService.createStockRecord(recordBO);
             }
         });

@@ -6,6 +6,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.record.ErpStockReco
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockRecordDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpStockRecordMapper;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -41,10 +42,18 @@ public class ErpStockRecordServiceImpl implements ErpStockRecordService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void createStockRecord(ErpStockRecordCreateReqBO createReqBO) {
-        stockService.updateStockCountIncrement(
-                createReqBO.getProductId(), createReqBO.getWarehouseId(), createReqBO.getCount());
+    public ErpStockCostSnapshot createStockRecord(ErpStockRecordCreateReqBO createReqBO) {
+        ErpStockCostSnapshot snapshot = stockService.applyCountChange(
+                createReqBO.getProductId(), createReqBO.getWarehouseId(),
+                createReqBO.getCount(), createReqBO.getCostPrice());
+        if (createReqBO.getCostPrice() == null) {
+            createReqBO.setCostPrice(snapshot.getCostPrice());
+        }
+        if (createReqBO.getCostAmount() == null) {
+            createReqBO.setCostAmount(snapshot.getCostAmount());
+        }
         insertStockRecord(createReqBO);
+        return snapshot;
     }
 
     @Override

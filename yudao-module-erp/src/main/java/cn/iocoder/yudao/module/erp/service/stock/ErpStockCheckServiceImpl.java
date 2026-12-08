@@ -135,9 +135,13 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
                 bizType = count.compareTo(BigDecimal.ZERO) > 0 ? ErpStockRecordBizTypeEnum.CHECK_MORE_IN_CANCEL.getType()
                         : ErpStockRecordBizTypeEnum.CHECK_LESS_OUT_CANCEL.getType();
             }
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
                     stockCheckItem.getProductId(), stockCheckItem.getWarehouseId(), count,
-                    bizType, stockCheckItem.getCheckId(), stockCheckItem.getId(), stockCheck.getNo()));
+                    bizType, stockCheckItem.getCheckId(), stockCheckItem.getId(), stockCheck.getNo());
+            if (stockCheckItem.getCount().compareTo(BigDecimal.ZERO) > 0) {
+                recordBO.setCostPrice(stockCheckItem.getProductPrice());
+            }
+            stockRecordService.createStockRecord(recordBO);
         });
     }
 

@@ -26,6 +26,7 @@ import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -256,17 +257,27 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                     purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
                     bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo());
             recordBO.setBatchNo(recordBatchNo);
+            BigDecimal inboundCost = purchaseInItem.getCostPrice() != null
+                    ? purchaseInItem.getCostPrice() : purchaseInItem.getProductPrice();
             if (fromInTransit) {
+                ErpStockCostSnapshot snapshot;
                 if (approve) {
-                    stockService.receiveFromInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
-                            purchaseInItem.getCount());
+                    snapshot = stockService.receiveFromInTransit(purchaseInItem.getProductId(),
+                            purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), inboundCost);
+                    purchaseInItemMapper.updateById(new ErpPurchaseInItemDO().setId(purchaseInItem.getId())
+                            .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
                 } else {
-                    stockService.unreceiveToInTransit(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
-                            purchaseInItem.getCount());
+                    snapshot = stockService.unreceiveToInTransit(purchaseInItem.getProductId(),
+                            purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), inboundCost);
                 }
-                stockRecordService.createStockRecordAfterStockUpdated(recordBO);
+                stockRecordService.createStockRecordAfterStockUpdated(recordBO.fillCost(snapshot));
             } else {
-                stockRecordService.createStockRecord(recordBO);
+                recordBO.setCostPrice(inboundCost);
+                ErpStockCostSnapshot snapshot = stockRecordService.createStockRecord(recordBO);
+                if (approve) {
+                    purchaseInItemMapper.updateById(new ErpPurchaseInItemDO().setId(purchaseInItem.getId())
+                            .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
+                }
             }
         });
         if (!approve) {

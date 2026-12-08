@@ -103,5 +103,13 @@ public class ErpPurchaseInItemDO extends BaseDO {
      * 审核时实际增加的批次明细 JSON
      */
     private String batchAllocations;
+    /**
+     * 入库单位成本（本段等于入库单价）
+     */
+    private BigDecimal costPrice;
+    /**
+     * 入库成本金额
+     */
+    private BigDecimal costAmount;
 
 }

@@ -53,6 +53,10 @@ public class ErpStockDO extends BaseDO {
      * 在途数量
      */
     private BigDecimal inTransitCount;
+    /**
+     * 单位成本（仓库行移动加权）
+     */
+    private BigDecimal unitCost;
 
     /**
      * 可用量，不落库：count - reservedCount

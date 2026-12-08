@@ -11,6 +11,7 @@ import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -105,6 +106,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.SALE_OUT.getType(), captor.getValue().getBizType());
         assertEquals(new BigDecimal("-3"), captor.getValue().getCount());
+        assertEquals(new BigDecimal("5"), captor.getValue().getCostPrice());
+        assertEquals(new BigDecimal("15.000000"), captor.getValue().getCostAmount());
         verify(saleOrderService).updateSaleOrderOutCount(eq(9L), any());
     }
 
@@ -114,7 +117,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
 
         saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "测试反审");
 
-        verify(stockService).unshipToReserved(100L, 2L, new BigDecimal("3"));
+        verify(stockService).unshipToReserved(100L, 2L, new BigDecimal("3"), new BigDecimal("5"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.SALE_OUT_CANCEL.getType(), captor.getValue().getBizType());
@@ -131,6 +134,10 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(List.of(
                 new ErpSaleOutItemDO().setId(11L).setOutId(1L).setProductId(100L)
                         .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(stockService.shipFromReserved(any(), any(), any()))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("5"), new BigDecimal("15.000000"),
+                        new BigDecimal("7"), new BigDecimal("5")));
         when(saleOutMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
                 .thenReturn(Collections.emptyList());
         when(saleOutMapper.selectListByOrderId(9L)).thenReturn(List.of(new ErpSaleOutDO().setId(1L)));
@@ -153,7 +160,7 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus()),
                 SALE_OUT_PROCESS_FAIL_REASON_REQUIRED);
-        verify(stockService, never()).unshipToReserved(any(), any(), any());
+        verify(stockService, never()).unshipToReserved(any(), any(), any(), any());
     }
 
     private void mockSaleOutStatusChange(Integer currentStatus) {
@@ -163,7 +170,17 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         when(saleOutMapper.updateByIdAndStatus(eq(1L), eq(currentStatus), any())).thenReturn(1);
         when(saleOutItemMapper.selectListByOutId(1L)).thenReturn(List.of(
                 new ErpSaleOutItemDO().setId(11L).setOutId(1L).setProductId(100L)
-                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))
+                        .setCostPrice(new BigDecimal("5"))
+                        .setCostAmount(new BigDecimal("15.000000"))));
+        lenient().when(stockService.shipFromReserved(any(), any(), any()))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("5"), new BigDecimal("15.000000"),
+                        new BigDecimal("7"), new BigDecimal("5")));
+        lenient().when(stockService.unshipToReserved(any(), any(), any(), any()))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("5"), new BigDecimal("15.000000"),
+                        new BigDecimal("10"), new BigDecimal("5")));
         when(saleOutMapper.selectListByOrderIdAndStatus(eq(9L), any()))
                 .thenReturn(Collections.emptyList());
         when(saleOutMapper.selectListByOrderId(9L)).thenReturn(Collections.emptyList());

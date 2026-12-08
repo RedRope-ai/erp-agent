@@ -57,6 +57,14 @@ public class ErpStockRecordCreateReqBO {
      * 批次号
      */
     private String batchNo;
+    /**
+     * 本次单位成本。入库时传入则做移动加权；出库可空，由库存服务回填出库前单价。
+     */
+    private BigDecimal costPrice;
+    /**
+     * 本次成本金额
+     */
+    private BigDecimal costAmount;
 
     public ErpStockRecordCreateReqBO(Long productId, Long warehouseId, BigDecimal count,
                                      Integer bizType, Long bizId, Long bizItemId, String bizNo) {
@@ -67,6 +75,14 @@ public class ErpStockRecordCreateReqBO {
         this.bizId = bizId;
         this.bizItemId = bizItemId;
         this.bizNo = bizNo;
+    }
+
+    public ErpStockRecordCreateReqBO fillCost(ErpStockCostSnapshot snapshot) {
+        if (snapshot != null) {
+            this.costPrice = snapshot.getCostPrice();
+            this.costAmount = snapshot.getCostAmount();
+        }
+        return this;
     }
 
 }

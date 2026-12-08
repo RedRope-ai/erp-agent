@@ -13,6 +13,7 @@ import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -30,6 +31,7 @@ import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_P
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,11 +67,13 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus());
 
-        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"));
+        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"), new BigDecimal("8"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN.getType(), captor.getValue().getBizType());
         assertEquals(new BigDecimal("3"), captor.getValue().getCount());
+        assertEquals(new BigDecimal("8"), captor.getValue().getCostPrice());
+        assertEquals(new BigDecimal("24.000000"), captor.getValue().getCostAmount());
         verify(purchaseOrderService).updatePurchaseOrderInCount(eq(9L), any());
     }
 
@@ -79,7 +83,7 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "测试反审");
 
-        verify(stockService).unreceiveToInTransit(100L, 2L, new BigDecimal("3"));
+        verify(stockService).unreceiveToInTransit(100L, 2L, new BigDecimal("3"), new BigDecimal("8"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType(), captor.getValue().getBizType());
@@ -112,7 +116,7 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus()),
                 PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED);
-        verify(stockService, never()).unreceiveToInTransit(any(), any(), any());
+        verify(stockService, never()).unreceiveToInTransit(any(), any(), any(), any());
     }
 
     private void mockPurchaseInStatusChange(Integer currentStatus) {
@@ -122,7 +126,16 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(purchaseInMapper.updateByIdAndStatus(eq(1L), eq(currentStatus), any())).thenReturn(1);
         when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
                 new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
-                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))
+                        .setProductPrice(new BigDecimal("8"))));
+        lenient().when(stockService.receiveFromInTransit(any(), any(), any(), any()))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("8"), new BigDecimal("24.000000"),
+                        new BigDecimal("13"), new BigDecimal("8")));
+        lenient().when(stockService.unreceiveToInTransit(any(), any(), any(), any()))
+                .thenReturn(new ErpStockCostSnapshot(
+                        new BigDecimal("8"), new BigDecimal("24.000000"),
+                        new BigDecimal("10"), new BigDecimal("8")));
         when(purchaseInMapper.selectListByOrderIdAndStatus(eq(9L), any()))
                 .thenReturn(Collections.emptyList());
         when(purchaseInMapper.selectListByOrderId(9L)).thenReturn(Collections.emptyList());

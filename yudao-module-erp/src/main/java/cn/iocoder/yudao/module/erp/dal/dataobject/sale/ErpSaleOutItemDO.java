@@ -104,5 +104,13 @@ public class ErpSaleOutItemDO extends BaseDO {
      * 审核时实际扣减的批次明细 JSON
      */
     private String batchAllocations;
+    /**
+     * 出库单位成本
+     */
+    private BigDecimal costPrice;
+    /**
+     * 出库成本金额
+     */
+    private BigDecimal costAmount;
 
 }

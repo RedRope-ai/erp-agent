@@ -34,6 +34,14 @@ public class ErpStockRecordRespVO {
     @ExcelProperty("总库存量")
     private BigDecimal totalCount;
 
+    @Schema(description = "本次单位成本", example = "15.00")
+    @ExcelProperty("单位成本")
+    private BigDecimal costPrice;
+
+    @Schema(description = "本次成本金额", example = "75.00")
+    @ExcelProperty("成本金额")
+    private BigDecimal costAmount;
+
     @Schema(description = "业务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty(value = "业务类型", converter = DictConvert.class)
     @DictFormat(DictTypeConstants.STOCK_RECORD_BIZ_TYPE)

@@ -126,6 +126,18 @@
         prop="totalCount"
         :formatter="erpCountTableColumnFormatter"
       />
+      <el-table-column
+        label="单位成本"
+        align="center"
+        prop="costPrice"
+        :formatter="erpPriceTableColumnFormatter"
+      />
+      <el-table-column
+        label="成本金额"
+        align="center"
+        prop="costAmount"
+        :formatter="erpPriceTableColumnFormatter"
+      />
       <el-table-column label="操作人" align="center" prop="creatorName" />
     </el-table>
     <!-- 分页 -->
@@ -145,7 +157,7 @@ import download from '@/utils/download'
 import { StockRecordApi, StockRecordVO } from '@/api/erp/stock/record'
 import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { WarehouseApi, WarehouseVO } from '@/api/erp/stock/warehouse'
-import { erpCountTableColumnFormatter } from '@/utils'
+import { erpCountTableColumnFormatter, erpPriceTableColumnFormatter } from '@/utils'
 
 /** ERP 产品库存明细列表 */
 defineOptions({ name: 'ErpStockRecord' })

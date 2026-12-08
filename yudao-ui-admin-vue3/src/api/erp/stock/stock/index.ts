@@ -16,6 +16,8 @@ export interface StockVO {
   inTransitCount: number
   // 可用量
   available: number
+  // 单位成本（仓库行移动加权）
+  unitCost?: number
 }
 
 // ERP 产品库存 API

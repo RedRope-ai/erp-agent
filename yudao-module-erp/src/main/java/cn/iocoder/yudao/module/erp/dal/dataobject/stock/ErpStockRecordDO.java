@@ -82,5 +82,13 @@ public class ErpStockRecordDO extends BaseDO {
      * 批次号
      */
     private String batchNo;
+    /**
+     * 本次单位成本快照
+     */
+    private BigDecimal costPrice;
+    /**
+     * 本次成本金额
+     */
+    private BigDecimal costAmount;
 
 }

@@ -38,6 +38,10 @@ public class ErpStockRespVO {
     @ExcelProperty("可用量")
     private BigDecimal available;
 
+    @Schema(description = "单位成本", example = "15.00")
+    @ExcelProperty("单位成本")
+    private BigDecimal unitCost;
+
     // ========== 产品信息 ==========
 
     @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "苹果")
