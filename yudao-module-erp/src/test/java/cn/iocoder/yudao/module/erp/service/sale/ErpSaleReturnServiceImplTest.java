@@ -1,19 +1,32 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_RETURN_FAIL_REFUND_PRICE_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -28,6 +41,16 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
 
     @Mock
     private ErpSaleReturnMapper saleReturnMapper;
+    @Mock
+    private ErpSaleReturnItemMapper saleReturnItemMapper;
+    @Mock
+    private ErpSaleOutMapper saleOutMapper;
+    @Mock
+    private ErpSaleOutItemMapper saleOutItemMapper;
+    @Mock
+    private ErpStockRecordService stockRecordService;
+    @Mock
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Test
     public void testUpdateSaleReturnRefundPrice_sameValueDifferentScale() {
@@ -66,6 +89,32 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> saleReturnService.updateSaleReturnRefundPrice(1L, new BigDecimal("10.01")),
                 SALE_RETURN_FAIL_REFUND_PRICE_EXCEED, new BigDecimal("10.01"), new BigDecimal("10.00"));
         verify(saleReturnMapper, never()).updateById(any(ErpSaleReturnDO.class));
+    }
+
+    @Test
+    public void testUpdateSaleReturnStatus_approveUsesSaleOutCost() {
+        when(saleReturnMapper.selectById(1L)).thenReturn(new ErpSaleReturnDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setOrderId(9L).setNo("XSTH001")
+                .setRefundPrice(BigDecimal.ZERO));
+        when(saleReturnMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(saleReturnItemMapper.selectListByReturnId(1L)).thenReturn(List.of(
+                new ErpSaleReturnItemDO().setId(21L).setReturnId(1L).setOrderItemId(10L)
+                        .setProductId(100L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(saleOutMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpSaleOutDO().setId(30L)));
+        when(saleOutItemMapper.selectListByOutIds(List.of(30L))).thenReturn(List.of(
+                new ErpSaleOutItemDO().setOrderItemId(10L).setCostPrice(new BigDecimal("5"))));
+        when(stockRecordService.createStockRecord(any())).thenReturn(new ErpStockCostSnapshot(
+                new BigDecimal("5"), new BigDecimal("15.000000"),
+                new BigDecimal("10"), new BigDecimal("5")));
+
+        saleReturnService.updateSaleReturnStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecord(captor.capture());
+        assertEquals(new BigDecimal("5"), captor.getValue().getCostPrice());
+        assertEquals(new BigDecimal("3"), captor.getValue().getCount());
     }
 
 }

@@ -28,6 +28,18 @@
       <el-col :md="6" :sm="12" :xs="24" :loading="loading">
         <SummaryCard title="今年采购" :value="purchaseSummary?.yearPrice" />
       </el-col>
+      <el-col :md="6" :sm="12" :xs="24" :loading="loading">
+        <SummaryCard title="今日销售成本" :value="saleSummary?.todayCost" />
+      </el-col>
+      <el-col :md="6" :sm="12" :xs="24" :loading="loading">
+        <SummaryCard title="今日毛利" :value="saleSummary?.todayProfit" />
+      </el-col>
+      <el-col :md="6" :sm="12" :xs="24" :loading="loading">
+        <SummaryCard title="本月销售成本" :value="saleSummary?.monthCost" />
+      </el-col>
+      <el-col :md="6" :sm="12" :xs="24" :loading="loading">
+        <SummaryCard title="本月毛利" :value="saleSummary?.monthProfit" />
+      </el-col>
     </el-row>
     <!-- 销售/采购的时段统计 -->
     <el-row :gutter="16" class="row">

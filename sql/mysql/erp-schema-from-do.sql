@@ -349,6 +349,8 @@ CREATE TABLE `erp_purchase_return_items` (
   `tax_percent` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `tax_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `cost_price` decimal(24,6) DEFAULT NULL COMMENT '退货单位成本',
+  `cost_amount` decimal(24,6) DEFAULT NULL COMMENT '退货成本金额',
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -518,6 +520,8 @@ CREATE TABLE `erp_sale_return_items` (
   `tax_percent` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `tax_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `remark` varchar(1024) NULL DEFAULT NULL,
+  `cost_price` decimal(24,6) DEFAULT NULL COMMENT '退货单位成本',
+  `cost_amount` decimal(24,6) DEFAULT NULL COMMENT '退货成本金额',
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
@@ -768,6 +772,23 @@ CREATE TABLE `erp_stock_record` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_erp_stock_record_biz` (`biz_type`, `biz_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `erp_stock_period_close`;
+CREATE TABLE `erp_stock_period_close` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `period` varchar(7) NOT NULL COMMENT '期间，yyyy-MM',
+  `closed` bit(1) NOT NULL DEFAULT b'1' COMMENT '是否已关账',
+  `closed_time` datetime NULL DEFAULT NULL COMMENT '关账时间',
+  `closed_by` bigint NULL DEFAULT NULL COMMENT '关账人',
+  `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_erp_stock_period_close` (`period`, `tenant_id`, `deleted`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ERP 库存期间关账';
 
 DROP TABLE IF EXISTS `erp_supplier`;
 CREATE TABLE `erp_supplier` (

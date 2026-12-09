@@ -91,5 +91,13 @@ public class ErpSaleReturnItemDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 退货单位成本（出库时的移动平均）
+     */
+    private BigDecimal costPrice;
+    /**
+     * 退货成本金额
+     */
+    private BigDecimal costAmount;
 
 }

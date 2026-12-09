@@ -58,12 +58,15 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
     private ErpWarehouseService warehouseService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createStockMove(ErpStockMoveSaveReqVO createReqVO) {
         // 1.1 校验出库项的有效性
         List<ErpStockMoveItemDO> stockMoveItems = validateStockMoveItems(createReqVO.getItems());
+        periodCloseService.validateBizTimeOpen(createReqVO.getMoveTime());
         // 1.2 生成调拨单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_MOVE_NO_PREFIX);
         if (stockMoveMapper.selectByNo(no) != null) {
@@ -90,6 +93,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(stockMove.getStatus())) {
             throw exception(STOCK_MOVE_UPDATE_FAIL_APPROVE, stockMove.getNo());
         }
+        periodCloseService.validateBizTimeOpen(stockMove.getMoveTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getMoveTime());
         // 1.2 校验出库项的有效性
         List<ErpStockMoveItemDO> stockMoveItems = validateStockMoveItems(updateReqVO.getItems());
 
@@ -112,6 +117,7 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         if (stockMove.getStatus().equals(status)) {
             throw exception(approve ? STOCK_MOVE_APPROVE_FAIL : STOCK_MOVE_PROCESS_FAIL);
         }
+        periodCloseService.validateBizTimeOpen(stockMove.getMoveTime());
 
         // 2. 更新状态
         int updateCount = stockMoveMapper.updateByIdAndStatus(id, stockMove.getStatus(),
@@ -191,6 +197,7 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(stockMove.getStatus())) {
                 throw exception(STOCK_MOVE_DELETE_FAIL_APPROVE, stockMove.getNo());
             }
+            periodCloseService.validateBizTimeOpen(stockMove.getMoveTime());
         });
 
         // 2. 遍历删除，并记录操作日志

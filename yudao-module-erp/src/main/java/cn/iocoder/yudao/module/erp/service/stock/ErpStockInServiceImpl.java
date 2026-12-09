@@ -58,6 +58,8 @@ public class ErpStockInServiceImpl implements ErpStockInService {
     private ErpSupplierService supplierService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -66,6 +68,7 @@ public class ErpStockInServiceImpl implements ErpStockInService {
         List<ErpStockInItemDO> stockInItems = validateStockInItems(createReqVO.getItems());
         // 1.2 校验供应商
         supplierService.validateSupplier(createReqVO.getSupplierId());
+        periodCloseService.validateBizTimeOpen(createReqVO.getInTime());
         // 1.3 生成入库单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_IN_NO_PREFIX);
         if (stockInMapper.selectByNo(no) != null) {
@@ -92,6 +95,8 @@ public class ErpStockInServiceImpl implements ErpStockInService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(stockIn.getStatus())) {
             throw exception(STOCK_IN_UPDATE_FAIL_APPROVE, stockIn.getNo());
         }
+        periodCloseService.validateBizTimeOpen(stockIn.getInTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getInTime());
         // 1.2 校验供应商
         supplierService.validateSupplier(updateReqVO.getSupplierId());
         // 1.3 校验入库项的有效性
@@ -116,6 +121,7 @@ public class ErpStockInServiceImpl implements ErpStockInService {
         if (stockIn.getStatus().equals(status)) {
             throw exception(approve ? STOCK_IN_APPROVE_FAIL : STOCK_IN_PROCESS_FAIL);
         }
+        periodCloseService.validateBizTimeOpen(stockIn.getInTime());
 
         // 2. 更新状态
         int updateCount = stockInMapper.updateByIdAndStatus(id, stockIn.getStatus(),
@@ -183,6 +189,7 @@ public class ErpStockInServiceImpl implements ErpStockInService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(stockIn.getStatus())) {
                 throw exception(STOCK_IN_DELETE_FAIL_APPROVE, stockIn.getNo());
             }
+            periodCloseService.validateBizTimeOpen(stockIn.getInTime());
         });
 
         // 2. 遍历删除，并记录操作日志

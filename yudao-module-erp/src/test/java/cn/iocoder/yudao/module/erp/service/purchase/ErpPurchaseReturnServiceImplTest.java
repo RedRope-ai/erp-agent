@@ -2,18 +2,28 @@ package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_RETURN_FAIL_REFUND_PRICE_EXCEED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -28,6 +38,12 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
 
     @Mock
     private ErpPurchaseReturnMapper purchaseReturnMapper;
+    @Mock
+    private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
+    @Mock
+    private ErpStockRecordService stockRecordService;
+    @Mock
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Test
     public void testUpdatePurchaseReturnRefundPrice_sameValueDifferentScale() {
@@ -66,6 +82,28 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> purchaseReturnService.updatePurchaseReturnRefundPrice(1L, new BigDecimal("10.01")),
                 PURCHASE_RETURN_FAIL_REFUND_PRICE_EXCEED, new BigDecimal("10.01"), new BigDecimal("10.00"));
         verify(purchaseReturnMapper, never()).updateById(any(ErpPurchaseReturnDO.class));
+    }
+
+    @Test
+    public void testUpdatePurchaseReturnStatus_approveSnapshotsCostWithoutChangingUnitCost() {
+        when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setNo("CGTH001")
+                .setRefundPrice(BigDecimal.ZERO));
+        when(purchaseReturnMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(purchaseReturnItemMapper.selectListByReturnId(1L)).thenReturn(List.of(
+                new ErpPurchaseReturnItemDO().setId(21L).setReturnId(1L)
+                        .setProductId(100L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
+        when(stockRecordService.createStockRecord(any())).thenReturn(new ErpStockCostSnapshot(
+                new BigDecimal("8"), new BigDecimal("24.000000"),
+                new BigDecimal("5"), new BigDecimal("8")));
+
+        purchaseReturnService.updatePurchaseReturnStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
+        verify(stockRecordService).createStockRecord(captor.capture());
+        assertNull(captor.getValue().getCostPrice());
+        assertEquals(new BigDecimal("-3"), captor.getValue().getCount());
     }
 
 }

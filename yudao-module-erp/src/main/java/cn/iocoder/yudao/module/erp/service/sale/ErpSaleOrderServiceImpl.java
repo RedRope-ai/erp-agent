@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
@@ -71,6 +72,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     private ErpStockService stockService;
     @Resource
     private ErpWarehouseService warehouseService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -87,6 +90,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         if (createReqVO.getSaleUserId() != null) {
             adminUserApi.validateUser(createReqVO.getSaleUserId());
         }
+        periodCloseService.validateBizTimeOpen(createReqVO.getOrderTime());
         // 1.5 生成订单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_ORDER_NO_PREFIX);
         if (saleOrderMapper.selectByNo(no) != null) {
@@ -112,6 +116,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(saleOrder.getStatus())) {
             throw exception(SALE_ORDER_UPDATE_FAIL_APPROVE, saleOrder.getNo());
         }
+        periodCloseService.validateBizTimeOpen(saleOrder.getOrderTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getOrderTime());
         // 1.2 校验客户
         customerService.validateCustomer(updateReqVO.getCustomerId());
         // 1.3 校验结算账户
@@ -156,6 +162,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         if (saleOrder.getStatus().equals(status)) {
             throw exception(approve ? SALE_ORDER_APPROVE_FAIL : SALE_ORDER_PROCESS_FAIL);
         }
+        periodCloseService.validateBizTimeOpen(saleOrder.getOrderTime());
         // 1.3 存在销售出库单，无法反审核
         if (!approve && nvl(saleOrder.getOutCount()).compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_ORDER_PROCESS_FAIL_EXISTS_OUT);
@@ -198,6 +205,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closeSaleOrder(Long id) {
         ErpSaleOrderDO order = validateSaleOrder(id);
+        periodCloseService.validateBizTimeOpen(order.getOrderTime());
         validateNoUnapprovedSaleOut(id);
         List<ErpSaleOrderItemDO> items = saleOrderItemMapper.selectListByOrderId(id);
         BigDecimal closedIncrement = BigDecimal.ZERO;
@@ -215,6 +223,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closeSaleOrderItem(Long id, Long itemId) {
         ErpSaleOrderDO order = validateSaleOrder(id);
+        periodCloseService.validateBizTimeOpen(order.getOrderTime());
         validateNoUnapprovedSaleOut(id);
         ErpSaleOrderItemDO item = saleOrderItemMapper.selectById(itemId);
         if (item == null || !id.equals(item.getOrderId())) {
@@ -347,6 +356,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(saleOrder.getStatus())) {
                 throw exception(SALE_ORDER_DELETE_FAIL_APPROVE, saleOrder.getNo());
             }
+            periodCloseService.validateBizTimeOpen(saleOrder.getOrderTime());
         });
 
         // 2. 遍历删除，并记录操作日志

@@ -17,18 +17,22 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemD
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.stock.ErpCostAllocateTypeEnum;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpPurchaseCostAllocator;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -39,6 +43,7 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -81,6 +86,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     private ErpStockBatchService stockBatchService;
     @Resource
     private ErpSerialNumberService serialNumberService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -94,6 +101,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         List<ErpPurchaseInItemDO> purchaseInItems = validatePurchaseInItems(createReqVO.getOrderId(), createReqVO.getItems());
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
+        // 1.3.1 关账期间不能新增
+        periodCloseService.validateBizTimeOpen(createReqVO.getInTime());
         // 1.4 生成入库单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX);
         if (purchaseInMapper.selectByNo(no) != null) {
@@ -123,6 +132,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseIn.getStatus())) {
             throw exception(PURCHASE_IN_UPDATE_FAIL_APPROVE, purchaseIn.getNo());
         }
+        periodCloseService.validateBizTimeOpen(purchaseIn.getInTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getInTime());
         // 1.2 校验采购订单已审核
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
@@ -208,6 +219,17 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (!approve && StrUtil.isBlank(reason)) {
             throw exception(PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED);
         }
+        periodCloseService.validateBizTimeOpen(purchaseIn.getInTime());
+        List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
+        if (!approve) {
+            for (ErpPurchaseInItemDO item : purchaseInItems) {
+                ErpStockDO stock = stockService.getStock(item.getProductId(), item.getWarehouseId());
+                BigDecimal available = stock == null ? BigDecimal.ZERO : stock.getAvailable();
+                if (available.compareTo(item.getCount()) < 0) {
+                    throw exception(PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD);
+                }
+            }
+        }
 
         // 2. 更新状态
         ErpPurchaseInDO updateObj = new ErpPurchaseInDO().setStatus(status);
@@ -220,7 +242,21 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         }
 
         // 3. 变更库存：有仓的订单行走在途；历史空仓库行只改现存量
-        List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
+        Map<Long, BigDecimal> inboundCostMap = new HashMap<>();
+        if (approve) {
+            List<BigDecimal> allocated;
+            try {
+                allocated = ErpPurchaseCostAllocator.allocate(purchaseIn.getOtherPrice(),
+                        convertList(purchaseInItems, ErpPurchaseInItemDO::getCount), ErpCostAllocateTypeEnum.DEFAULT);
+            } catch (IllegalArgumentException ex) {
+                throw exception(PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT);
+            }
+            for (int i = 0; i < purchaseInItems.size(); i++) {
+                ErpPurchaseInItemDO item = purchaseInItems.get(i);
+                inboundCostMap.put(item.getId(), ErpPurchaseCostAllocator.inboundUnitCost(
+                        item.getProductPrice(), item.getCount(), allocated.get(i)));
+            }
+        }
         Map<Long, ErpPurchaseOrderItemDO> orderItemMap = convertMap(
                 purchaseOrderService.getPurchaseOrderItemListByOrderId(purchaseIn.getOrderId()),
                 ErpPurchaseOrderItemDO::getId);
@@ -257,8 +293,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                     purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(), count,
                     bizType, purchaseInItem.getInId(), purchaseInItem.getId(), purchaseIn.getNo());
             recordBO.setBatchNo(recordBatchNo);
-            BigDecimal inboundCost = purchaseInItem.getCostPrice() != null
-                    ? purchaseInItem.getCostPrice() : purchaseInItem.getProductPrice();
+            BigDecimal inboundCost = approve
+                    ? inboundCostMap.get(purchaseInItem.getId())
+                    : (purchaseInItem.getCostPrice() != null
+                    ? purchaseInItem.getCostPrice() : purchaseInItem.getProductPrice());
             if (fromInTransit) {
                 ErpStockCostSnapshot snapshot;
                 if (approve) {
@@ -357,6 +395,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseIn.getStatus())) {
                 throw exception(PURCHASE_IN_DELETE_FAIL_APPROVE, purchaseIn.getNo());
             }
+            periodCloseService.validateBizTimeOpen(purchaseIn.getInTime());
         });
 
         // 2. 遍历删除，并记录操作日志

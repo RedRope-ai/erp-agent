@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
@@ -72,6 +73,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     private ErpWarehouseService warehouseService;
     @Resource
     private ErpSupplierProductMapper supplierProductMapper;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -81,6 +84,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         // 1.2 校验供应商
         supplierService.validateSupplier(createReqVO.getSupplierId());
         validateSupplierProducts(createReqVO.getSupplierId(), createReqVO.getItems());
+        periodCloseService.validateBizTimeOpen(createReqVO.getOrderTime());
         // 1.3 校验结算账户
         if (createReqVO.getAccountId() != null) {
             accountService.validateAccount(createReqVO.getAccountId());
@@ -110,6 +114,8 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseOrder.getStatus())) {
             throw exception(PURCHASE_ORDER_UPDATE_FAIL_APPROVE, purchaseOrder.getNo());
         }
+        periodCloseService.validateBizTimeOpen(purchaseOrder.getOrderTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getOrderTime());
         // 1.2 校验供应商
         supplierService.validateSupplier(updateReqVO.getSupplierId());
         // 1.3 校验结算账户
@@ -151,6 +157,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         if (purchaseOrder.getStatus().equals(status)) {
             throw exception(approve ? PURCHASE_ORDER_APPROVE_FAIL : PURCHASE_ORDER_PROCESS_FAIL);
         }
+        periodCloseService.validateBizTimeOpen(purchaseOrder.getOrderTime());
         // 1.3 存在采购入单，无法反审核
         if (!approve && nvl(purchaseOrder.getInCount()).compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_ORDER_PROCESS_FAIL_EXISTS_IN);
@@ -193,6 +200,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closePurchaseOrder(Long id) {
         ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        periodCloseService.validateBizTimeOpen(order.getOrderTime());
         validateNoUnapprovedPurchaseIn(id);
         List<ErpPurchaseOrderItemDO> items = purchaseOrderItemMapper.selectListByOrderId(id);
         BigDecimal closedIncrement = BigDecimal.ZERO;
@@ -210,6 +218,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     @Transactional(rollbackFor = Exception.class)
     public void closePurchaseOrderItem(Long id, Long itemId) {
         ErpPurchaseOrderDO order = validatePurchaseOrder(id);
+        periodCloseService.validateBizTimeOpen(order.getOrderTime());
         validateNoUnapprovedPurchaseIn(id);
         ErpPurchaseOrderItemDO item = purchaseOrderItemMapper.selectById(itemId);
         if (item == null || !id.equals(item.getOrderId())) {
@@ -359,6 +368,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseOrder.getStatus())) {
                 throw exception(PURCHASE_ORDER_DELETE_FAIL_APPROVE, purchaseOrder.getNo());
             }
+            periodCloseService.validateBizTimeOpen(purchaseOrder.getOrderTime());
         });
 
         // 2. 遍历删除，并记录操作日志

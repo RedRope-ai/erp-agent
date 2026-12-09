@@ -20,7 +20,21 @@ public class ErpSaleStatisticsServiceImpl implements ErpSaleStatisticsService {
 
     @Override
     public BigDecimal getSalePrice(LocalDateTime beginTime, LocalDateTime endTime) {
-        return saleStatisticsMapper.getSalePrice(beginTime, endTime);
+        return nvl(saleStatisticsMapper.getSalePrice(beginTime, endTime));
+    }
+
+    @Override
+    public BigDecimal getSaleCost(LocalDateTime beginTime, LocalDateTime endTime) {
+        return nvl(saleStatisticsMapper.getSaleCost(beginTime, endTime));
+    }
+
+    @Override
+    public BigDecimal getSaleProfit(LocalDateTime beginTime, LocalDateTime endTime) {
+        return getSalePrice(beginTime, endTime).subtract(getSaleCost(beginTime, endTime));
+    }
+
+    private static BigDecimal nvl(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 
 }

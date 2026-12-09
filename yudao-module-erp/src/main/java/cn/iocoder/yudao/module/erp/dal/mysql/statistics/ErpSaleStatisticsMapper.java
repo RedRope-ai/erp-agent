@@ -17,4 +17,10 @@ public interface ErpSaleStatisticsMapper {
     BigDecimal getSalePrice(@Param("beginTime") LocalDateTime beginTime,
                             @Param("endTime") LocalDateTime endTime);
 
+    /**
+     * 销售成本：已审核出库成本金额 − 已审核退货成本金额。
+     */
+    BigDecimal getSaleCost(@Param("beginTime") LocalDateTime beginTime,
+                           @Param("endTime") LocalDateTime endTime);
+
 }

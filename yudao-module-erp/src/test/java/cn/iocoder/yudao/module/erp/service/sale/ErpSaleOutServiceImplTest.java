@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
@@ -55,6 +56,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockBatchService stockBatchService;
     @Mock
     private ErpSerialNumberService serialNumberService;
+    @Mock
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Test
     public void testUpdateSaleInReceiptPrice_sameValueDifferentScale() {

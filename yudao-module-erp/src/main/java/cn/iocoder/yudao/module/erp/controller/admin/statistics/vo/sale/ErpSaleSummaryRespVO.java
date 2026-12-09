@@ -21,4 +21,28 @@ public class ErpSaleSummaryRespVO {
     @Schema(description = "今年销售金额", requiredMode = Schema.RequiredMode.REQUIRED, example = "88888")
     private BigDecimal yearPrice;
 
+    @Schema(description = "今日销售成本", requiredMode = Schema.RequiredMode.REQUIRED, example = "800")
+    private BigDecimal todayCost;
+
+    @Schema(description = "今日毛利", requiredMode = Schema.RequiredMode.REQUIRED, example = "224")
+    private BigDecimal todayProfit;
+
+    @Schema(description = "昨日销售成本", requiredMode = Schema.RequiredMode.REQUIRED, example = "600")
+    private BigDecimal yesterdayCost;
+
+    @Schema(description = "昨日毛利", requiredMode = Schema.RequiredMode.REQUIRED, example = "288")
+    private BigDecimal yesterdayProfit;
+
+    @Schema(description = "本月销售成本", requiredMode = Schema.RequiredMode.REQUIRED, example = "800")
+    private BigDecimal monthCost;
+
+    @Schema(description = "本月毛利", requiredMode = Schema.RequiredMode.REQUIRED, example = "224")
+    private BigDecimal monthProfit;
+
+    @Schema(description = "今年销售成本", requiredMode = Schema.RequiredMode.REQUIRED, example = "60000")
+    private BigDecimal yearCost;
+
+    @Schema(description = "今年毛利", requiredMode = Schema.RequiredMode.REQUIRED, example = "28888")
+    private BigDecimal yearProfit;
+
 }

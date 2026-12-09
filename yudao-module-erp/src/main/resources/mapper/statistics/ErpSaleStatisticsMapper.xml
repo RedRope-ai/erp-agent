@@ -29,4 +29,33 @@
         ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@fromDual()}
     </select>
 
+    <select id="getSaleCost" resultType="java.math.BigDecimal">
+        SELECT
+            (SELECT COALESCE(SUM(i.cost_amount), 0)
+             FROM erp_sale_out_items i
+             INNER JOIN erp_sale_out o ON o.id = i.out_id AND o.deleted = 0 AND o.status = 20
+             WHERE o.out_time >= #{beginTime}
+               <if test="endTime != null">
+                   AND o.out_time &lt; #{endTime}
+               </if>
+               <if test="@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId() != null">
+                   AND o.tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+                   AND i.tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+               </if>
+               AND i.deleted = 0) -
+            (SELECT COALESCE(SUM(i.cost_amount), 0)
+             FROM erp_sale_return_items i
+             INNER JOIN erp_sale_return r ON r.id = i.return_id AND r.deleted = 0 AND r.status = 20
+             WHERE r.return_time >= #{beginTime}
+               <if test="endTime != null">
+                   AND r.return_time &lt; #{endTime}
+               </if>
+               <if test="@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId() != null">
+                   AND r.tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+                   AND i.tenant_id = ${@cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder@getTenantId()}
+               </if>
+               AND i.deleted = 0)
+        ${@cn.iocoder.yudao.framework.mybatis.core.util.SqlDialectUtils@fromDual()}
+    </select>
+
 </mapper>

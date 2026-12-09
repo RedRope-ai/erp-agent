@@ -43,6 +43,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_IN_PROCESS_FAIL_EXISTS_PAYMENT = new ErrorCode(1_030_102_008, "反审核失败，已存在对应的付款单");
     ErrorCode PURCHASE_IN_ITEM_WAREHOUSE_NOT_MATCH = new ErrorCode(1_030_102_009, "采购入库仓库必须与采购订单项仓库一致，禁止改仓");
     ErrorCode PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_030_102_010, "反审核失败，必须填写原因");
+    ErrorCode PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD = new ErrorCode(1_030_102_011, "该批货物已全部出库，需先做销售退货再反审入库");
+    ErrorCode PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT = new ErrorCode(1_030_102_012, "整单数量为 0，无法分摊其它费用");
 
     // ========== ERP 采购退货（1-030-103-000） ==========
     ErrorCode PURCHASE_RETURN_NOT_EXISTS = new ErrorCode(1_030_103_000, "采购退货单不存在");
@@ -151,6 +153,10 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode BATCH_NO_REQUIRED = new ErrorCode(1_030_404_011, "产品【{}】启用了批次管理，请填写批次号");
     ErrorCode SERIAL_NUMBER_REQUIRED = new ErrorCode(1_030_404_012, "产品【{}】启用了序列号管理，请填写序列号");
     ErrorCode SERIAL_NUMBER_COUNT_NOT_INTEGER = new ErrorCode(1_030_404_013, "产品【{}】启用了序列号管理，数量必须为整数");
+    ErrorCode STOCK_PERIOD_CLOSED = new ErrorCode(1_030_404_020, "期间 {} 已关账，不能新增、修改或反审单据");
+    ErrorCode STOCK_PERIOD_ALREADY_CLOSED = new ErrorCode(1_030_404_021, "期间 {} 已经关账");
+    ErrorCode STOCK_PERIOD_NOT_CLOSED = new ErrorCode(1_030_404_022, "期间 {} 尚未关账");
+    ErrorCode STOCK_PERIOD_INVALID = new ErrorCode(1_030_404_023, "期间格式错误，应为 yyyy-MM");
 
     // ========== ERP 产品 1-030-500-000 ==========
     ErrorCode PRODUCT_NOT_EXISTS = new ErrorCode(1_030_500_000, "产品不存在");

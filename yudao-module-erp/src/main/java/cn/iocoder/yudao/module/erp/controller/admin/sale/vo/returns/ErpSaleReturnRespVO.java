@@ -131,6 +131,12 @@ public class ErpSaleReturnRespVO {
         @Schema(description = "备注", example = "随便")
         private String remark;
 
+        @Schema(description = "退货单位成本")
+        private BigDecimal costPrice;
+
+        @Schema(description = "退货成本金额")
+        private BigDecimal costAmount;
+
         // ========== 关联字段 ==========
 
         @Schema(description = "产品名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "巧克力")

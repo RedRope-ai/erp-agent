@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockBatchAllocation;
@@ -83,6 +84,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -93,6 +96,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         List<ErpSaleOutItemDO> saleOutItems = validateSaleOutItems(createReqVO.getOrderId(), createReqVO.getItems());
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
+        periodCloseService.validateBizTimeOpen(createReqVO.getOutTime());
         // 1.4 校验销售人员
         if (createReqVO.getSaleUserId() != null) {
             adminUserApi.validateUser(createReqVO.getSaleUserId());
@@ -126,6 +130,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(saleOut.getStatus())) {
             throw exception(SALE_OUT_UPDATE_FAIL_APPROVE, saleOut.getNo());
         }
+        periodCloseService.validateBizTimeOpen(saleOut.getOutTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getOutTime());
         // 1.2 校验销售订单已审核
         ErpSaleOrderDO saleOrder = saleOrderService.validateSaleOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
@@ -213,6 +219,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (!approve && StrUtil.isBlank(reason)) {
             throw exception(SALE_OUT_PROCESS_FAIL_REASON_REQUIRED);
         }
+        periodCloseService.validateBizTimeOpen(saleOut.getOutTime());
 
         // 2. 更新状态
         ErpSaleOutDO updateObj = new ErpSaleOutDO().setStatus(status);
@@ -352,6 +359,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(saleOut.getStatus())) {
                 throw exception(SALE_OUT_DELETE_FAIL_APPROVE, saleOut.getNo());
             }
+            periodCloseService.validateBizTimeOpen(saleOut.getOutTime());
         });
 
         // 2. 遍历删除，并记录操作日志

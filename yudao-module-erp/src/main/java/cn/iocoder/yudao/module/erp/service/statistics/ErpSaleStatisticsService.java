@@ -21,4 +21,14 @@ public interface ErpSaleStatisticsService {
      */
     BigDecimal getSalePrice(LocalDateTime beginTime, LocalDateTime endTime);
 
+    /**
+     * 获得销售成本（出库成本 − 退货成本）
+     */
+    BigDecimal getSaleCost(LocalDateTime beginTime, LocalDateTime endTime);
+
+    /**
+     * 获得销售毛利（成交 − 成本）
+     */
+    BigDecimal getSaleProfit(LocalDateTime beginTime, LocalDateTime endTime);
+
 }

@@ -104,7 +104,7 @@ public class ErpPurchaseInItemDO extends BaseDO {
      */
     private String batchAllocations;
     /**
-     * 入库单位成本（本段等于入库单价）
+     * 入库单位成本（含分摊的其它费用）
      */
     private BigDecimal costPrice;
     /**

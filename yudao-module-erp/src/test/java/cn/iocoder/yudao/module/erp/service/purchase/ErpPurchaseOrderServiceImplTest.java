@@ -14,6 +14,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,8 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpSupplierService supplierService;
     @Mock
     private ErpSupplierProductMapper supplierProductMapper;
+    @Mock
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Test
     public void testCreatePurchaseOrder_productNotInSupplier() {

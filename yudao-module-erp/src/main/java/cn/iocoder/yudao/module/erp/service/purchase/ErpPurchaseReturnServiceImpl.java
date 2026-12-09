@@ -18,7 +18,9 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -65,6 +67,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,6 +79,7 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
         List<ErpPurchaseReturnItemDO> purchaseReturnItems = validatePurchaseReturnItems(createReqVO.getItems());
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
+        periodCloseService.validateBizTimeOpen(createReqVO.getReturnTime());
         // 1.4 生成退货单号，并校验唯一性
         String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_RETURN_NO_PREFIX);
         if (purchaseReturnMapper.selectByNo(no) != null) {
@@ -104,6 +109,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseReturn.getStatus())) {
             throw exception(PURCHASE_RETURN_UPDATE_FAIL_APPROVE, purchaseReturn.getNo());
         }
+        periodCloseService.validateBizTimeOpen(purchaseReturn.getReturnTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getReturnTime());
         // 1.2 校验采购订单已审核
         ErpPurchaseOrderDO purchaseOrder = purchaseOrderService.validatePurchaseOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
@@ -164,6 +171,7 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
         if (!approve && purchaseReturn.getRefundPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_RETURN_PROCESS_FAIL_EXISTS_REFUND);
         }
+        periodCloseService.validateBizTimeOpen(purchaseReturn.getReturnTime());
 
         // 2. 更新状态
         int updateCount = purchaseReturnMapper.updateByIdAndStatus(id, purchaseReturn.getStatus(),
@@ -178,9 +186,17 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
                 : ErpStockRecordBizTypeEnum.PURCHASE_RETURN_CANCEL.getType();
         purchaseReturnItems.forEach(purchaseReturnItem -> {
             BigDecimal count = approve ? purchaseReturnItem.getCount().negate() : purchaseReturnItem.getCount();
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
                     purchaseReturnItem.getProductId(), purchaseReturnItem.getWarehouseId(), count,
-                    bizType, purchaseReturnItem.getReturnId(), purchaseReturnItem.getId(), purchaseReturn.getNo()));
+                    bizType, purchaseReturnItem.getReturnId(), purchaseReturnItem.getId(), purchaseReturn.getNo());
+            if (!approve) {
+                recordBO.setCostPrice(purchaseReturnItem.getCostPrice());
+            }
+            ErpStockCostSnapshot snapshot = stockRecordService.createStockRecord(recordBO);
+            if (approve) {
+                purchaseReturnItemMapper.updateById(new ErpPurchaseReturnItemDO().setId(purchaseReturnItem.getId())
+                        .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
+            }
         });
     }
 
@@ -245,6 +261,7 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(purchaseReturn.getStatus())) {
                 throw exception(PURCHASE_RETURN_DELETE_FAIL_APPROVE, purchaseReturn.getNo());
             }
+            periodCloseService.validateBizTimeOpen(purchaseReturn.getReturnTime());
         });
 
         // 2. 遍历删除，并记录操作日志

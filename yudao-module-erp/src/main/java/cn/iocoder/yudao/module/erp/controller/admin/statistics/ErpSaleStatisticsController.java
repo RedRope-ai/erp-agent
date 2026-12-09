@@ -45,7 +45,15 @@ public class ErpSaleStatisticsController {
                 .setTodayPrice(saleStatisticsService.getSalePrice(today, null))
                 .setYesterdayPrice(saleStatisticsService.getSalePrice(yesterday, today))
                 .setMonthPrice(saleStatisticsService.getSalePrice(month, null))
-                .setYearPrice(saleStatisticsService.getSalePrice(year, null));
+                .setYearPrice(saleStatisticsService.getSalePrice(year, null))
+                .setTodayCost(saleStatisticsService.getSaleCost(today, null))
+                .setYesterdayCost(saleStatisticsService.getSaleCost(yesterday, today))
+                .setMonthCost(saleStatisticsService.getSaleCost(month, null))
+                .setYearCost(saleStatisticsService.getSaleCost(year, null))
+                .setTodayProfit(saleStatisticsService.getSaleProfit(today, null))
+                .setYesterdayProfit(saleStatisticsService.getSaleProfit(yesterday, today))
+                .setMonthProfit(saleStatisticsService.getSaleProfit(month, null))
+                .setYearProfit(saleStatisticsService.getSaleProfit(year, null));
         return success(summary);
     }
 

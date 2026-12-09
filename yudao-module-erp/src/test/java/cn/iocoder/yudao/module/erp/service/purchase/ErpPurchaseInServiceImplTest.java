@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
@@ -11,6 +12,7 @@ import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
@@ -27,6 +29,8 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.BATCH_NO_REQUIRED;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,6 +64,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockBatchService stockBatchService;
     @Mock
     private ErpSerialNumberService serialNumberService;
+    @Mock
+    private ErpStockPeriodCloseService periodCloseService;
 
     @Test
     public void testUpdatePurchaseInStatus_approveReceivesFromInTransit() {
@@ -67,7 +73,7 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
 
         purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus());
 
-        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"), new BigDecimal("8"));
+        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"), new BigDecimal("8.000000"));
         ArgumentCaptor<ErpStockRecordCreateReqBO> captor = ArgumentCaptor.forClass(ErpStockRecordCreateReqBO.class);
         verify(stockRecordService).createStockRecordAfterStockUpdated(captor.capture());
         assertEquals(ErpStockRecordBizTypeEnum.PURCHASE_IN.getType(), captor.getValue().getBizType());
@@ -109,6 +115,62 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
+    public void testUpdatePurchaseInStatus_approveAllocatesOtherPrice() {
+        mockPurchaseInStatusChange(ErpAuditStatus.PROCESS.getStatus());
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setOrderId(9L).setNo("CGRK001")
+                .setPaymentPrice(BigDecimal.ZERO).setOtherPrice(new BigDecimal("6")));
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))
+                        .setProductPrice(new BigDecimal("8"))));
+        when(stockService.receiveFromInTransit(eq(100L), eq(2L), eq(new BigDecimal("3")),
+                eq(new BigDecimal("10.000000")))).thenReturn(new ErpStockCostSnapshot(
+                new BigDecimal("10.000000"), new BigDecimal("30.000000"),
+                new BigDecimal("13"), new BigDecimal("10.000000")));
+
+        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"),
+                new BigDecimal("10.000000"));
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_approveZeroCountCannotAllocate() {
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setOrderId(9L).setNo("CGRK001")
+                .setPaymentPrice(BigDecimal.ZERO).setOtherPrice(new BigDecimal("8")));
+        when(purchaseInMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(BigDecimal.ZERO)
+                        .setProductPrice(new BigDecimal("8"))));
+
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT);
+        verify(stockService, never()).receiveFromInTransit(any(), any(), any(), any());
+    }
+
+    @Test
+    public void testUpdatePurchaseInStatus_processAlreadySold() {
+        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus()).setOrderId(9L).setNo("CGRK001")
+                .setPaymentPrice(BigDecimal.ZERO));
+        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
+                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
+                        .setWarehouseId(2L).setCount(new BigDecimal("3"))
+                        .setProductPrice(new BigDecimal("8"))));
+        when(stockService.getStock(100L, 2L)).thenReturn(
+                new ErpStockDO().setCount(BigDecimal.ZERO).setReservedCount(BigDecimal.ZERO));
+
+        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "货已卖光"),
+                PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD);
+        verify(purchaseInMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(stockService, never()).unreceiveToInTransit(any(), any(), any(), any());
+    }
+
+    @Test
     public void testUpdatePurchaseInStatus_processWithoutReason() {
         when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
                 .setStatus(ErpAuditStatus.APPROVE.getStatus()).setOrderId(9L).setNo("CGRK001")
@@ -144,6 +206,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(purchaseOrderService.getPurchaseOrderItemListByOrderId(9L))
                 .thenReturn(Collections.emptyList());
         when(productService.getProductVOMap(any())).thenReturn(Collections.emptyMap());
+        lenient().when(stockService.getStock(any(), any())).thenReturn(
+                new ErpStockDO().setCount(new BigDecimal("10")).setReservedCount(BigDecimal.ZERO));
     }
 
 }

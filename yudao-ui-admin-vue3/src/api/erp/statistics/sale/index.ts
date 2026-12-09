@@ -6,6 +6,14 @@ export interface ErpSaleSummaryRespVO {
   yesterdayPrice: number // 昨日销售金额
   monthPrice: number // 本月销售金额
   yearPrice: number // 今年销售金额
+  todayCost: number // 今日销售成本
+  todayProfit: number // 今日毛利
+  yesterdayCost: number // 昨日销售成本
+  yesterdayProfit: number // 昨日毛利
+  monthCost: number // 本月销售成本
+  monthProfit: number // 本月毛利
+  yearCost: number // 今年销售成本
+  yearProfit: number // 今年毛利
 }
 
 // ERP 销售时间段统计 VO

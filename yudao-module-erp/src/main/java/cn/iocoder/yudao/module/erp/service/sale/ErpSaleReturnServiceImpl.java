@@ -9,8 +9,13 @@ import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleRetur
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleReturnSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
@@ -18,7 +23,10 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
+import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
@@ -32,6 +40,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.amount;
@@ -66,6 +75,14 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     private ErpAccountService accountService;
     @Resource
     private ErpStockRecordService stockRecordService;
+    @Resource
+    private ErpStockService stockService;
+    @Resource
+    private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpSaleOutMapper saleOutMapper;
+    @Resource
+    private ErpSaleOutItemMapper saleOutItemMapper;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -79,6 +96,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         List<ErpSaleReturnItemDO> saleReturnItems = validateSaleReturnItems(createReqVO.getItems());
         // 1.3 校验结算账户
         accountService.validateAccount(createReqVO.getAccountId());
+        periodCloseService.validateBizTimeOpen(createReqVO.getReturnTime());
         // 1.4 校验销售人员
         if (createReqVO.getSaleUserId() != null) {
             adminUserApi.validateUser(createReqVO.getSaleUserId());
@@ -112,6 +130,8 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         if (ErpAuditStatus.APPROVE.getStatus().equals(saleReturn.getStatus())) {
             throw exception(SALE_RETURN_UPDATE_FAIL_APPROVE, saleReturn.getNo());
         }
+        periodCloseService.validateBizTimeOpen(saleReturn.getReturnTime());
+        periodCloseService.validateBizTimeOpen(updateReqVO.getReturnTime());
         // 1.2 校验销售订单已审核
         ErpSaleOrderDO saleOrder = saleOrderService.validateSaleOrder(updateReqVO.getOrderId());
         // 1.3 校验结算账户
@@ -176,6 +196,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         if (!approve && saleReturn.getRefundPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_RETURN_PROCESS_FAIL_EXISTS_REFUND);
         }
+        periodCloseService.validateBizTimeOpen(saleReturn.getReturnTime());
 
         // 2. 更新状态
         int updateCount = saleReturnMapper.updateByIdAndStatus(id, saleReturn.getStatus(),
@@ -190,10 +211,15 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
                 : ErpStockRecordBizTypeEnum.SALE_RETURN_CANCEL.getType();
         saleReturnItems.forEach(saleReturnItem -> {
             BigDecimal count = approve ? saleReturnItem.getCount() : saleReturnItem.getCount().negate();
-            // 本段销售退货只改数量，不按退货单价加权，避免把仓库移动平均冲成 0 或售价
-            stockRecordService.createStockRecord(new ErpStockRecordCreateReqBO(
+            ErpStockRecordCreateReqBO recordBO = new ErpStockRecordCreateReqBO(
                     saleReturnItem.getProductId(), saleReturnItem.getWarehouseId(), count,
-                    bizType, saleReturnItem.getReturnId(), saleReturnItem.getId(), saleReturn.getNo()));
+                    bizType, saleReturnItem.getReturnId(), saleReturnItem.getId(), saleReturn.getNo());
+            recordBO.setCostPrice(resolveSaleReturnCost(saleReturn.getOrderId(), saleReturnItem));
+            ErpStockCostSnapshot snapshot = stockRecordService.createStockRecord(recordBO);
+            if (approve) {
+                saleReturnItemMapper.updateById(new ErpSaleReturnItemDO().setId(saleReturnItem.getId())
+                        .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
+            }
         });
     }
 
@@ -258,6 +284,7 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             if (ErpAuditStatus.APPROVE.getStatus().equals(saleReturn.getStatus())) {
                 throw exception(SALE_RETURN_DELETE_FAIL_APPROVE, saleReturn.getNo());
             }
+            periodCloseService.validateBizTimeOpen(saleReturn.getReturnTime());
         });
 
         // 2. 遍历删除，并记录操作日志
@@ -279,6 +306,26 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             throw exception(SALE_RETURN_NOT_EXISTS);
         }
         return saleReturn;
+    }
+
+    /**
+     * 退货带出库时成本进来：优先行上已记成本，其次对应出库行，最后当前仓库移动平均。
+     */
+    private BigDecimal resolveSaleReturnCost(Long orderId, ErpSaleReturnItemDO item) {
+        if (item.getCostPrice() != null) {
+            return item.getCostPrice();
+        }
+        List<ErpSaleOutDO> outs = saleOutMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        List<ErpSaleOutItemDO> outItems = saleOutItemMapper.selectListByOutIds(
+                convertList(outs, ErpSaleOutDO::getId));
+        for (ErpSaleOutItemDO outItem : outItems) {
+            if (Objects.equals(outItem.getOrderItemId(), item.getOrderItemId()) && outItem.getCostPrice() != null) {
+                return outItem.getCostPrice();
+            }
+        }
+        ErpStockDO stock = stockService.getStock(item.getProductId(), item.getWarehouseId());
+        return stock != null && stock.getUnitCost() != null ? stock.getUnitCost() : BigDecimal.ZERO;
     }
 
     @Override
