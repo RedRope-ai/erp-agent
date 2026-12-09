@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
@@ -10,6 +12,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
@@ -53,6 +56,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     private ErpSaleOutItemMapper saleOutItemMapper;
     @Mock
     private ErpSaleOrderService saleOrderService;
+    @Mock
+    private ErpProductService productService;
     @Mock
     private ErpStockService stockService;
     @Mock
@@ -190,10 +195,13 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(List.of(new ErpSaleOutDO().setId(1L)));
         when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(Collections.emptyList()))
                 .thenReturn(Collections.emptyMap());
+        when(saleOrderService.getSaleOrderItemListByOrderId(9L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(100L)));
+        when(productService.getProduct(100L)).thenReturn(new ErpProductDO().setId(100L).setName("八宝粥"));
 
         assertServiceException(
                 () -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "反审"),
-                SALE_OUT_PROCESS_FAIL_EXISTS_RETURN, "10", BigDecimal.ZERO);
+                SALE_OUT_PROCESS_FAIL_EXISTS_RETURN, "八宝粥", BigDecimal.ZERO);
         verify(saleOutMapper, never()).updateByIdAndStatus(any(), any(), any());
     }
 

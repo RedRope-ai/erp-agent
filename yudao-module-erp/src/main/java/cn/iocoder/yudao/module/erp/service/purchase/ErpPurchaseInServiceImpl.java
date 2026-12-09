@@ -445,8 +445,15 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             }
         }
         Map<Long, BigDecimal> inQty = purchaseInItemMapper.selectOrderItemCountSumMapByInIds(remainingInIds);
-        ErpOrderQtyUtils.assertNotExceed(returnQty, inQty,
-                orderItemId -> String.valueOf(orderItemId), PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN);
+        Map<Long, Long> productIdMap = convertMap(
+                purchaseOrderService.getPurchaseOrderItemListByOrderId(orderId),
+                ErpPurchaseOrderItemDO::getId, ErpPurchaseOrderItemDO::getProductId);
+        ErpOrderQtyUtils.assertNotExceed(returnQty, inQty, orderItemId -> {
+            Long productId = productIdMap.get(orderItemId);
+            ErpProductDO product = productId == null ? null : productService.getProduct(productId);
+            return product != null && StrUtil.isNotBlank(product.getName())
+                    ? product.getName() : String.valueOf(orderItemId);
+        }, PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN);
     }
 
     private ErpPurchaseInDO validatePurchaseInExists(Long id) {

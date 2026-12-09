@@ -411,8 +411,15 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             }
         }
         Map<Long, BigDecimal> outQty = saleOutItemMapper.selectOrderItemCountSumMapByOutIds(remainingOutIds);
-        ErpOrderQtyUtils.assertNotExceed(returnQty, outQty,
-                orderItemId -> String.valueOf(orderItemId), SALE_OUT_PROCESS_FAIL_EXISTS_RETURN);
+        Map<Long, Long> productIdMap = convertMap(
+                saleOrderService.getSaleOrderItemListByOrderId(orderId),
+                ErpSaleOrderItemDO::getId, ErpSaleOrderItemDO::getProductId);
+        ErpOrderQtyUtils.assertNotExceed(returnQty, outQty, orderItemId -> {
+            Long productId = productIdMap.get(orderItemId);
+            ErpProductDO product = productId == null ? null : productService.getProduct(productId);
+            return product != null && StrUtil.isNotBlank(product.getName())
+                    ? product.getName() : String.valueOf(orderItemId);
+        }, SALE_OUT_PROCESS_FAIL_EXISTS_RETURN);
     }
 
     private ErpSaleOutDO validateSaleOutExists(Long id) {

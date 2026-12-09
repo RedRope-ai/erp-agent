@@ -45,7 +45,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_030_102_010, "反审核失败，必须填写原因");
     ErrorCode PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD = new ErrorCode(1_030_102_011, "该批货物已全部出库，需先做销售退货再反审入库");
     ErrorCode PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT = new ErrorCode(1_030_102_012, "整单数量为 0，无法分摊其它费用");
-    ErrorCode PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_102_013, "反审核失败，订单项({})已有已审核退货，剩余已审核入库不足({})");
+    ErrorCode PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_102_013, "反审核失败，产品【{}】已有已审核退货，剩余已审核入库不足({})");
 
     // ========== ERP 采购退货（1-030-103-000） ==========
     ErrorCode PURCHASE_RETURN_NOT_EXISTS = new ErrorCode(1_030_103_000, "采购退货单不存在");
@@ -91,7 +91,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT = new ErrorCode(1_020_202_008, "反审核失败，已存在对应的收款单");
     ErrorCode SALE_OUT_ITEM_WAREHOUSE_NOT_MATCH = new ErrorCode(1_020_202_009, "销售出库仓库必须与销售订单项仓库一致，禁止改仓");
     ErrorCode SALE_OUT_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_020_202_010, "反审核失败，必须填写原因");
-    ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_020_202_011, "反审核失败，订单项({})已有已审核退货，剩余已审核出库不足({})");
+    ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_020_202_011, "反审核失败，产品【{}】已有已审核退货，剩余已审核出库不足({})");
 
     // ========== ERP 销售退货（1-030-203-000） ==========
     ErrorCode SALE_RETURN_NOT_EXISTS = new ErrorCode(1_020_203_000, "销售退货单不存在");
