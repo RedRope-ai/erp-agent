@@ -66,7 +66,7 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
         List<ErpStockCheckItemDO> stockCheckItems = validateStockCheckItems(createReqVO.getItems());
         periodCloseService.validateBizTimeOpen(createReqVO.getCheckTime());
         // 1.2 生成盘点单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_CHECK_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_CHECK_NO_PREFIX, n -> stockCheckMapper.selectByNo(n) != null);
         if (stockCheckMapper.selectByNo(no) != null) {
             throw exception(STOCK_CHECK_NO_EXISTS);
         }

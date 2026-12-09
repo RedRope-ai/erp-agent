@@ -19,6 +19,7 @@ import java.util.function.ToIntFunction;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.qty;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_CONCURRENT;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE2;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_IN_TRANSIT_NOT_ENOUGH;
@@ -78,12 +79,23 @@ public class ErpStockServiceImpl implements ErpStockService {
     @Override
     public ErpStockCostSnapshot applyCountChange(Long productId, Long warehouseId, BigDecimal count,
                                                  BigDecimal costPrice) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            ErpStockCostSnapshot snapshot = tryApplyCountChange(productId, warehouseId, count, costPrice);
+            if (snapshot != null) {
+                return snapshot;
+            }
+        }
+        throw exception(STOCK_COUNT_CONCURRENT);
+    }
+
+    private ErpStockCostSnapshot tryApplyCountChange(Long productId, Long warehouseId, BigDecimal count,
+                                                     BigDecimal costPrice) {
         ErpStockDO stock = getOrCreateStock(productId, warehouseId);
         if (count.compareTo(BigDecimal.ZERO) < 0) {
-            BigDecimal available = available(stock);
-            if (!NEGATIVE_STOCK_COUNT_ENABLE && available.add(count).compareTo(BigDecimal.ZERO) < 0) {
+            BigDecimal availableQty = available(stock);
+            if (!NEGATIVE_STOCK_COUNT_ENABLE && availableQty.add(count).compareTo(BigDecimal.ZERO) < 0) {
                 throw exception(STOCK_COUNT_NEGATIVE, productService.getProduct(productId).getName(),
-                        warehouseService.getWarehouse(warehouseId).getName(), qty(available), qty(count));
+                        warehouseService.getWarehouse(warehouseId).getName(), qty(availableQty), qty(count));
             }
         }
         BigDecimal qty = count.abs();
@@ -111,10 +123,10 @@ public class ErpStockServiceImpl implements ErpStockService {
         } else {
             return new ErpStockCostSnapshot(oldCost, BigDecimal.ZERO, oldCount, oldCost);
         }
-        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE, newUnitCost);
+        int updateCount = stockMapper.updateCountIncrement(stock.getId(), count, NEGATIVE_STOCK_COUNT_ENABLE,
+                newUnitCost, oldCount, oldCost);
         if (updateCount == 0) {
-            throw exception(STOCK_COUNT_NEGATIVE2, productService.getProduct(productId).getName(),
-                    warehouseService.getWarehouse(warehouseId).getName());
+            return null;
         }
         BigDecimal countAfter = oldCount.add(count);
         BigDecimal unitAfter = newUnitCost != null ? newUnitCost : oldCost;

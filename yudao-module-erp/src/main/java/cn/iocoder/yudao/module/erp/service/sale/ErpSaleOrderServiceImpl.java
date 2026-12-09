@@ -92,7 +92,7 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         }
         periodCloseService.validateBizTimeOpen(createReqVO.getOrderTime());
         // 1.5 生成订单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_ORDER_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_ORDER_NO_PREFIX, n -> saleOrderMapper.selectByNo(n) != null);
         if (saleOrderMapper.selectByNo(no) != null) {
             throw exception(SALE_ORDER_NO_EXISTS);
         }

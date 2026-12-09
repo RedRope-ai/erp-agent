@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import java.math.BigDecimal;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_CONCURRENT;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_COUNT_NEGATIVE2;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.STOCK_IN_TRANSIT_NOT_ENOUGH;
@@ -57,7 +58,8 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
             stock.setId(9L);
             return 1;
         });
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("5")), eq(false), isNull())).thenReturn(1);
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("5")), eq(false), isNull(),
+                eq(BigDecimal.ZERO), eq(BigDecimal.ZERO))).thenReturn(1);
 
         BigDecimal total = stockService.updateStockCountIncrement(1L, 2L, new BigDecimal("5"));
 
@@ -68,7 +70,8 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
     public void testDecrease_success() {
         when(stockMapper.selectByProductIdAndWarehouseId(1L, 2L))
                 .thenReturn(stock(9L, "10", "0", "0"));
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-4")), eq(false), eq(BigDecimal.ZERO))).thenReturn(1);
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-4")), eq(false), eq(BigDecimal.ZERO),
+                eq(new BigDecimal("10")), eq(BigDecimal.ZERO))).thenReturn(1);
 
         BigDecimal total = stockService.updateStockCountIncrement(1L, 2L, new BigDecimal("-4"));
 
@@ -92,12 +95,11 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
     public void testDecrease_conditionalUpdateMissIsOversell() {
         when(stockMapper.selectByProductIdAndWarehouseId(1L, 2L))
                 .thenReturn(stock(9L, "10", "0", "0"));
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-6")), eq(false), eq(BigDecimal.ZERO))).thenReturn(0);
-        when(productService.getProduct(1L)).thenReturn(new ErpProductDO().setName("螺丝"));
-        when(warehouseService.getWarehouse(2L)).thenReturn(new ErpWarehouseDO().setName("主仓"));
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-6")), eq(false), eq(BigDecimal.ZERO),
+                eq(new BigDecimal("10")), eq(BigDecimal.ZERO))).thenReturn(0);
 
         assertServiceException(() -> stockService.updateStockCountIncrement(1L, 2L, new BigDecimal("-6")),
-                STOCK_COUNT_NEGATIVE2, "螺丝", "主仓");
+                STOCK_COUNT_CONCURRENT);
     }
 
     @Test
@@ -207,7 +209,8 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
     public void testApplyCountChange_inboundWeighted() {
         when(stockMapper.selectByProductIdAndWarehouseId(1L, 2L))
                 .thenReturn(stock(9L, "10", "0", "0", "5"));
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("10")), eq(false), eq(new BigDecimal("6.000000"))))
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("10")), eq(false), eq(new BigDecimal("6.000000")),
+                eq(new BigDecimal("10")), eq(new BigDecimal("5"))))
                 .thenReturn(1);
 
         ErpStockCostSnapshot snapshot = stockService.applyCountChange(
@@ -221,7 +224,8 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
     public void testApplyCountChange_outboundKeepsUnitCost() {
         when(stockMapper.selectByProductIdAndWarehouseId(1L, 2L))
                 .thenReturn(stock(9L, "10", "0", "0", "5"));
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-4")), eq(false), eq(new BigDecimal("5"))))
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-4")), eq(false), eq(new BigDecimal("5")),
+                eq(new BigDecimal("10")), eq(new BigDecimal("5"))))
                 .thenReturn(1);
 
         ErpStockCostSnapshot snapshot = stockService.applyCountChange(1L, 2L, new BigDecimal("-4"), null);
@@ -235,7 +239,8 @@ public class ErpStockServiceImplTest extends BaseMockitoUnitTest {
     public void testApplyCountChange_outboundClearsWhenEmpty() {
         when(stockMapper.selectByProductIdAndWarehouseId(1L, 2L))
                 .thenReturn(stock(9L, "10", "0", "0", "5"));
-        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-10")), eq(false), eq(BigDecimal.ZERO)))
+        when(stockMapper.updateCountIncrement(eq(9L), eq(new BigDecimal("-10")), eq(false), eq(BigDecimal.ZERO),
+                eq(new BigDecimal("10")), eq(new BigDecimal("5"))))
                 .thenReturn(1);
 
         ErpStockCostSnapshot snapshot = stockService.applyCountChange(1L, 2L, new BigDecimal("-10"), null);

@@ -68,7 +68,7 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         List<ErpStockMoveItemDO> stockMoveItems = validateStockMoveItems(createReqVO.getItems());
         periodCloseService.validateBizTimeOpen(createReqVO.getMoveTime());
         // 1.2 生成调拨单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_MOVE_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_MOVE_NO_PREFIX, n -> stockMoveMapper.selectByNo(n) != null);
         if (stockMoveMapper.selectByNo(no) != null) {
             throw exception(STOCK_MOVE_NO_EXISTS);
         }

@@ -3,8 +3,11 @@ package cn.iocoder.yudao.module.erp.service.sale;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
@@ -26,6 +29,7 @@ import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_FAIL_RECEIPT_PRICE_EXCEED;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_PROCESS_FAIL_EXISTS_RETURN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_OUT_PROCESS_FAIL_REASON_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +62,10 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     private ErpSerialNumberService serialNumberService;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
+    @Mock
+    private ErpSaleReturnMapper saleReturnMapper;
+    @Mock
+    private ErpSaleReturnItemMapper saleReturnItemMapper;
 
     @Test
     public void testUpdateSaleInReceiptPrice_sameValueDifferentScale() {
@@ -166,6 +174,26 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         verify(stockService, never()).unshipToReserved(any(), any(), any(), any());
     }
 
+    @Test
+    public void testUpdateSaleOutStatus_processBlockedByApprovedReturn() {
+        when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus()).setOrderId(9L).setNo("CK001")
+                .setReceiptPrice(BigDecimal.ZERO));
+        when(saleReturnMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpSaleReturnDO().setId(40L)));
+        when(saleReturnItemMapper.selectOrderItemCountSumMapByReturnIds(List.of(40L)))
+                .thenReturn(Map.of(10L, new BigDecimal("3")));
+        when(saleOutMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpSaleOutDO().setId(1L)));
+        when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(Collections.emptyList()))
+                .thenReturn(Collections.emptyMap());
+
+        assertServiceException(
+                () -> saleOutService.updateSaleOutStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "反审"),
+                SALE_OUT_PROCESS_FAIL_EXISTS_RETURN, "10", BigDecimal.ZERO);
+        verify(saleOutMapper, never()).updateByIdAndStatus(any(), any(), any());
+    }
+
     private void mockSaleOutStatusChange(Integer currentStatus) {
         when(saleOutMapper.selectById(1L)).thenReturn(new ErpSaleOutDO().setId(1L)
                 .setStatus(currentStatus).setOrderId(9L).setNo("CK001")
@@ -187,6 +215,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         when(saleOutMapper.selectListByOrderIdAndStatus(eq(9L), any()))
                 .thenReturn(Collections.emptyList());
         when(saleOutMapper.selectListByOrderId(9L)).thenReturn(Collections.emptyList());
+        lenient().when(saleReturnMapper.selectListByOrderIdAndStatus(eq(9L), any()))
+                .thenReturn(Collections.emptyList());
         when(saleOutItemMapper.selectOrderItemCountSumMapByOutIds(any()))
                 .thenReturn(Collections.emptyMap());
         when(saleOrderService.getSaleOrderItemListByOrderId(9L)).thenReturn(Collections.emptyList());

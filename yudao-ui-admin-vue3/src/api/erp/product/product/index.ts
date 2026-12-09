@@ -19,6 +19,7 @@ export interface ProductVO {
   purchasePrice: number // 采购价格，单位：元
   salePrice: number // 销售价格，单位：元
   minPrice: number // 最低价格，单位：元
+  minStock?: number // 安全库存
 }
 
 // ERP 产品 API

@@ -90,5 +90,9 @@ public class ErpProductDO extends BaseDO {
      * 最低价格，单位：元
      */
     private BigDecimal minPrice;
+    /**
+     * 安全库存。现存量低于该值时进入库存预警。0 或空表示不预警。
+     */
+    private BigDecimal minStock;
 
 }

@@ -1,8 +1,11 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
@@ -18,7 +21,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_RETURN_FAIL_REFUND_PRICE_EXCEED;
@@ -42,6 +47,10 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     private ErpPurchaseReturnMapper purchaseReturnMapper;
     @Mock
     private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
+    @Mock
+    private ErpPurchaseInMapper purchaseInMapper;
+    @Mock
+    private ErpPurchaseInItemMapper purchaseInItemMapper;
     @Mock
     private ErpStockRecordService stockRecordService;
     @Mock
@@ -91,14 +100,22 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     @Test
     public void testUpdatePurchaseReturnStatus_approveSnapshotsCostWithoutChangingUnitCost() {
         when(purchaseReturnMapper.selectById(1L)).thenReturn(new ErpPurchaseReturnDO().setId(1L)
-                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setNo("CGTH001")
+                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setNo("CGTH001").setOrderId(9L)
                 .setRefundPrice(BigDecimal.ZERO));
         when(purchaseReturnMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
                 .thenReturn(1);
         when(purchaseReturnItemMapper.selectListByReturnId(1L)).thenReturn(List.of(
-                new ErpPurchaseReturnItemDO().setId(21L).setReturnId(1L)
+                new ErpPurchaseReturnItemDO().setId(21L).setReturnId(1L).setOrderItemId(10L)
                         .setProductId(100L).setWarehouseId(2L).setCount(new BigDecimal("3"))
                         .setSerialNos("SN1,SN2,SN3")));
+        when(purchaseReturnMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(Collections.emptyList());
+        when(purchaseReturnItemMapper.selectOrderItemCountSumMapByReturnIds(List.of(1L)))
+                .thenReturn(Map.of(10L, new BigDecimal("3")));
+        when(purchaseInMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(List.of(new ErpPurchaseInDO().setId(30L)));
+        when(purchaseInItemMapper.selectOrderItemCountSumMapByInIds(List.of(30L)))
+                .thenReturn(Map.of(10L, new BigDecimal("3")));
         when(stockRecordService.createStockRecord(any())).thenReturn(new ErpStockCostSnapshot(
                 new BigDecimal("8"), new BigDecimal("24.000000"),
                 new BigDecimal("5"), new BigDecimal("8")));

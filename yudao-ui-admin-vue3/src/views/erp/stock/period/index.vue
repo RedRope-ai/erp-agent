@@ -1,7 +1,7 @@
 <template>
   <ContentWrap>
     <el-alert
-      title="关账后，业务日期落在该月的订单、入库、出库、退货不能新增、修改或反审。关账与订单「关单」不是同一件事。"
+      title="关账前会扫描本月未审核单据，有未审核就不能关。关账后该月单据不能新增、修改或反审。关账与订单「关单」不是同一件事。"
       type="warning"
       :closable="false"
       show-icon
@@ -178,7 +178,7 @@ const handleOpen = async () => {
 
 const handleCloseRow = async (period: string) => {
   try {
-    await message.confirm(`确认关账 ${period}？关账后该月单据不能新增、修改或反审。`)
+    await message.confirm(`确认关账 ${period}？本月还有未审核单据时会失败。关账后该月单据不能新增、修改或反审。`)
     await StockPeriodCloseApi.closePeriod(period)
     message.success('关账成功')
     await getList()

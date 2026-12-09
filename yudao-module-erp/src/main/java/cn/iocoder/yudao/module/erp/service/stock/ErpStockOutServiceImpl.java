@@ -71,7 +71,7 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         customerService.validateCustomer(createReqVO.getCustomerId());
         periodCloseService.validateBizTimeOpen(createReqVO.getOutTime());
         // 1.3 生成出库单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_OUT_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_OUT_NO_PREFIX, n -> stockOutMapper.selectByNo(n) != null);
         if (stockOutMapper.selectByNo(no) != null) {
             throw exception(STOCK_OUT_NO_EXISTS);
         }

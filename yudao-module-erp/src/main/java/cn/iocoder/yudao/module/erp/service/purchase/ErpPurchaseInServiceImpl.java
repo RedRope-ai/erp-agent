@@ -14,8 +14,11 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
@@ -41,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -67,6 +71,10 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     private ErpPurchaseInMapper purchaseInMapper;
     @Resource
     private ErpPurchaseInItemMapper purchaseInItemMapper;
+    @Resource
+    private ErpPurchaseReturnMapper purchaseReturnMapper;
+    @Resource
+    private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
 
     @Resource
     private ErpNoRedisDAO noRedisDAO;
@@ -104,7 +112,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         // 1.3.1 关账期间不能新增
         periodCloseService.validateBizTimeOpen(createReqVO.getInTime());
         // 1.4 生成入库单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_IN_NO_PREFIX, n -> purchaseInMapper.selectByNo(n) != null);
         if (purchaseInMapper.selectByNo(no) != null) {
             throw exception(PURCHASE_IN_NO_EXISTS);
         }
@@ -222,6 +230,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         periodCloseService.validateBizTimeOpen(purchaseIn.getInTime());
         List<ErpPurchaseInItemDO> purchaseInItems = purchaseInItemMapper.selectListByInId(id);
         if (!approve) {
+            validateUnapproveNotBreakApprovedReturn(purchaseIn.getOrderId(), id);
             for (ErpPurchaseInItemDO item : purchaseInItems) {
                 ErpStockDO stock = stockService.getStock(item.getProductId(), item.getWarehouseId());
                 BigDecimal available = stock == null ? BigDecimal.ZERO : stock.getAvailable();
@@ -409,6 +418,30 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             updatePurchaseOrderInCount(purchaseIn.getOrderId());
         });
 
+    }
+
+    /**
+     * 反审后剩余已审核入库不得小于已审核退货。
+     */
+    private void validateUnapproveNotBreakApprovedReturn(Long orderId, Long currentInId) {
+        List<ErpPurchaseReturnDO> approvedReturns = purchaseReturnMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        if (CollUtil.isEmpty(approvedReturns)) {
+            return;
+        }
+        Map<Long, BigDecimal> returnQty = purchaseReturnItemMapper.selectOrderItemCountSumMapByReturnIds(
+                convertList(approvedReturns, ErpPurchaseReturnDO::getId));
+        List<ErpPurchaseInDO> approvedIns = purchaseInMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        List<Long> remainingInIds = new ArrayList<>();
+        for (ErpPurchaseInDO in : approvedIns) {
+            if (!currentInId.equals(in.getId())) {
+                remainingInIds.add(in.getId());
+            }
+        }
+        Map<Long, BigDecimal> inQty = purchaseInItemMapper.selectOrderItemCountSumMapByInIds(remainingInIds);
+        ErpOrderQtyUtils.assertNotExceed(returnQty, inQty,
+                orderItemId -> String.valueOf(orderItemId), PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN);
     }
 
     private ErpPurchaseInDO validatePurchaseInExists(Long id) {

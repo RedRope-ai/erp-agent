@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.function.Predicate;
 
 
 /**
@@ -91,6 +92,17 @@ public class ErpNoRedisDAO {
         // 设置过期时间
         stringRedisTemplate.expire(key, Duration.ofDays(1L));
         return noPrefix + String.format("%06d", no);
+    }
+
+    /**
+     * Redis 重启后序号可能撞号。最多重试 3 次生成新号。
+     */
+    public String generate(String prefix, Predicate<String> exists) {
+        String no = generate(prefix);
+        for (int i = 0; i < 3 && exists.test(no); i++) {
+            no = generate(prefix);
+        }
+        return no;
     }
 
 }

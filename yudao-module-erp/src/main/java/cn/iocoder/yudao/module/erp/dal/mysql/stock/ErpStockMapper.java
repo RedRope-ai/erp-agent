@@ -40,8 +40,19 @@ public interface ErpStockMapper extends BaseMapperX<ErpStockDO> {
     }
 
     default int updateCountIncrement(Long id, BigDecimal count, boolean negativeEnable, BigDecimal unitCost) {
+        return updateCountIncrement(id, count, negativeEnable, unitCost, null, null);
+    }
+
+    default int updateCountIncrement(Long id, BigDecimal count, boolean negativeEnable, BigDecimal unitCost,
+                                     BigDecimal expectedCount, BigDecimal expectedUnitCost) {
         LambdaUpdateWrapper<ErpStockDO> updateWrapper = new LambdaUpdateWrapper<ErpStockDO>()
                 .eq(ErpStockDO::getId, id);
+        if (expectedCount != null) {
+            updateWrapper.eq(ErpStockDO::getCount, expectedCount);
+        }
+        if (expectedUnitCost != null) {
+            updateWrapper.apply("IFNULL(unit_cost, 0) = {0}", expectedUnitCost);
+        }
         if (count.compareTo(BigDecimal.ZERO) > 0) {
             updateWrapper.setSql("count = count + " + count.toPlainString());
         } else if (count.compareTo(BigDecimal.ZERO) < 0) {

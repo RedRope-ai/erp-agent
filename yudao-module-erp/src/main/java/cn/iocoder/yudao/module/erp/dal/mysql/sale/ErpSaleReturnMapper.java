@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -66,6 +67,12 @@ public interface ErpSaleReturnMapper extends BaseMapperX<ErpSaleReturnDO> {
 
     default List<ErpSaleReturnDO> selectListByOrderId(Long orderId) {
         return selectList(ErpSaleReturnDO::getOrderId, orderId);
+    }
+
+    default List<ErpSaleReturnDO> selectListByOrderIdAndStatus(Long orderId, Integer status) {
+        return selectList(new LambdaQueryWrapper<ErpSaleReturnDO>()
+                .eq(ErpSaleReturnDO::getOrderId, orderId)
+                .eq(ErpSaleReturnDO::getStatus, status));
     }
 
 }

@@ -90,7 +90,7 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             accountService.validateAccount(createReqVO.getAccountId());
         }
         // 1.4 生成订单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_ORDER_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_ORDER_NO_PREFIX, n -> purchaseOrderMapper.selectByNo(n) != null);
         if (purchaseOrderMapper.selectByNo(no) != null) {
             throw exception(PURCHASE_ORDER_NO_EXISTS);
         }

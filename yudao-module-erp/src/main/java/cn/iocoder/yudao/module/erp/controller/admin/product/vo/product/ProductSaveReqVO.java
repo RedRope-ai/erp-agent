@@ -61,4 +61,7 @@ public class ProductSaveReqVO {
     @Schema(description = "最低价格，单位：元", example = "161.87")
     private BigDecimal minPrice;
 
+    @Schema(description = "安全库存", example = "10")
+    private BigDecimal minStock;
+
 }

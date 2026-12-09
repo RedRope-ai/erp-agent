@@ -83,7 +83,7 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
             adminUserApi.validateUser(createReqVO.getFinanceUserId());
         }
         // 1.5 生成收款单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.FINANCE_RECEIPT_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.FINANCE_RECEIPT_NO_PREFIX, n -> financeReceiptMapper.selectByNo(n) != null);
         if (financeReceiptMapper.selectByNo(no) != null) {
             throw exception(FINANCE_RECEIPT_NO_EXISTS);
         }

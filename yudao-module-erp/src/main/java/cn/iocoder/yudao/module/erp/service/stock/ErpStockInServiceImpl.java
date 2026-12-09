@@ -70,7 +70,7 @@ public class ErpStockInServiceImpl implements ErpStockInService {
         supplierService.validateSupplier(createReqVO.getSupplierId());
         periodCloseService.validateBizTimeOpen(createReqVO.getInTime());
         // 1.3 生成入库单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_IN_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.STOCK_IN_NO_PREFIX, n -> stockInMapper.selectByNo(n) != null);
         if (stockInMapper.selectByNo(no) != null) {
             throw exception(STOCK_IN_NO_EXISTS);
         }

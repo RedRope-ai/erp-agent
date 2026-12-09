@@ -152,6 +152,7 @@ CREATE TABLE `erp_product` (
   `purchase_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `sale_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
   `min_price` decimal(24,6) NOT NULL DEFAULT 0.000000,
+  `min_stock` decimal(24,6) NOT NULL DEFAULT 0.000000 COMMENT '安全库存，现存量低于该值进入预警',
   `creator` varchar(64) NULL DEFAULT '' COMMENT '创建者',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updater` varchar(64) NULL DEFAULT '' COMMENT '更新者',

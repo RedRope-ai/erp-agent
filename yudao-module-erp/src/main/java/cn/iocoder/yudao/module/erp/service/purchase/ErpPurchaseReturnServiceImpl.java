@@ -8,9 +8,12 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.returns.ErpPurchaseReturnPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.returns.ErpPurchaseReturnSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
@@ -23,6 +26,7 @@ import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import cn.iocoder.yudao.module.erp.service.stock.util.ErpOrderQtyUtils;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -30,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +60,10 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     private ErpPurchaseReturnMapper purchaseReturnMapper;
     @Resource
     private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
+    @Resource
+    private ErpPurchaseInMapper purchaseInMapper;
+    @Resource
+    private ErpPurchaseInItemMapper purchaseInItemMapper;
 
     @Resource
     private ErpNoRedisDAO noRedisDAO;
@@ -84,7 +93,7 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
         accountService.validateAccount(createReqVO.getAccountId());
         periodCloseService.validateBizTimeOpen(createReqVO.getReturnTime());
         // 1.4 生成退货单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_RETURN_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.PURCHASE_RETURN_NO_PREFIX, n -> purchaseReturnMapper.selectByNo(n) != null);
         if (purchaseReturnMapper.selectByNo(no) != null) {
             throw exception(PURCHASE_RETURN_NO_EXISTS);
         }
@@ -175,6 +184,10 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             throw exception(PURCHASE_RETURN_PROCESS_FAIL_EXISTS_REFUND);
         }
         periodCloseService.validateBizTimeOpen(purchaseReturn.getReturnTime());
+        List<ErpPurchaseReturnItemDO> purchaseReturnItems = purchaseReturnItemMapper.selectListByReturnId(id);
+        if (approve) {
+            validateApprovedReturnNotExceedIn(purchaseReturn.getOrderId(), id, purchaseReturnItems);
+        }
 
         // 2. 更新状态
         int updateCount = purchaseReturnMapper.updateByIdAndStatus(id, purchaseReturn.getStatus(),
@@ -184,7 +197,6 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
         }
 
         // 3. 变更库存
-        List<ErpPurchaseReturnItemDO> purchaseReturnItems = purchaseReturnItemMapper.selectListByReturnId(id);
         Integer bizType = approve ? ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType()
                 : ErpStockRecordBizTypeEnum.PURCHASE_RETURN_CANCEL.getType();
         purchaseReturnItems.forEach(purchaseReturnItem -> {
@@ -284,6 +296,29 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             updatePurchaseOrderReturnCount(purchaseReturn.getOrderId());
         });
 
+    }
+
+    /**
+     * 累计已审核退货（含本单）不得超过累计已审核入库。
+     */
+    private void validateApprovedReturnNotExceedIn(Long orderId, Long currentReturnId,
+                                                  List<ErpPurchaseReturnItemDO> currentItems) {
+        List<ErpPurchaseReturnDO> approved = purchaseReturnMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        List<Long> returnIds = new ArrayList<>(convertList(approved, ErpPurchaseReturnDO::getId));
+        returnIds.add(currentReturnId);
+        Map<Long, BigDecimal> returnQty = purchaseReturnItemMapper.selectOrderItemCountSumMapByReturnIds(returnIds);
+        List<ErpPurchaseInDO> ins = purchaseInMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        Map<Long, BigDecimal> inQty = purchaseInItemMapper.selectOrderItemCountSumMapByInIds(
+                convertList(ins, ErpPurchaseInDO::getId));
+        Map<Long, Long> productIdMap = convertMap(currentItems, ErpPurchaseReturnItemDO::getOrderItemId,
+                ErpPurchaseReturnItemDO::getProductId);
+        ErpOrderQtyUtils.assertNotExceed(returnQty, inQty, orderItemId -> {
+            Long productId = productIdMap.get(orderItemId);
+            ErpProductDO product = productId == null ? null : productService.getProduct(productId);
+            return product != null ? product.getName() : String.valueOf(orderItemId);
+        }, PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED);
     }
 
     private ErpPurchaseReturnDO validatePurchaseReturnExists(Long id) {

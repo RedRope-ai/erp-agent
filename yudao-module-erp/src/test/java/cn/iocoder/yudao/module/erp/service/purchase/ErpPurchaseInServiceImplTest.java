@@ -7,6 +7,8 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
@@ -66,6 +68,10 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     private ErpSerialNumberService serialNumberService;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
+    @Mock
+    private ErpPurchaseReturnMapper purchaseReturnMapper;
+    @Mock
+    private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
 
     @Test
     public void testUpdatePurchaseInStatus_approveReceivesFromInTransit() {
@@ -163,6 +169,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
                         .setProductPrice(new BigDecimal("8"))));
         when(stockService.getStock(100L, 2L)).thenReturn(
                 new ErpStockDO().setCount(BigDecimal.ZERO).setReservedCount(BigDecimal.ZERO));
+        when(purchaseReturnMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
+                .thenReturn(Collections.emptyList());
 
         assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.PROCESS.getStatus(), "货已卖光"),
                 PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD);
@@ -208,6 +216,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
         when(productService.getProductVOMap(any())).thenReturn(Collections.emptyMap());
         lenient().when(stockService.getStock(any(), any())).thenReturn(
                 new ErpStockDO().setCount(new BigDecimal("10")).setReservedCount(BigDecimal.ZERO));
+        lenient().when(purchaseReturnMapper.selectListByOrderIdAndStatus(eq(9L), any()))
+                .thenReturn(Collections.emptyList());
     }
 
 }

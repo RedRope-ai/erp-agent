@@ -45,6 +45,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_030_102_010, "反审核失败，必须填写原因");
     ErrorCode PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD = new ErrorCode(1_030_102_011, "该批货物已全部出库，需先做销售退货再反审入库");
     ErrorCode PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT = new ErrorCode(1_030_102_012, "整单数量为 0，无法分摊其它费用");
+    ErrorCode PURCHASE_IN_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_030_102_013, "反审核失败，订单项({})已有已审核退货，剩余已审核入库不足({})");
 
     // ========== ERP 采购退货（1-030-103-000） ==========
     ErrorCode PURCHASE_RETURN_NOT_EXISTS = new ErrorCode(1_030_103_000, "采购退货单不存在");
@@ -90,6 +91,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT = new ErrorCode(1_020_202_008, "反审核失败，已存在对应的收款单");
     ErrorCode SALE_OUT_ITEM_WAREHOUSE_NOT_MATCH = new ErrorCode(1_020_202_009, "销售出库仓库必须与销售订单项仓库一致，禁止改仓");
     ErrorCode SALE_OUT_PROCESS_FAIL_REASON_REQUIRED = new ErrorCode(1_020_202_010, "反审核失败，必须填写原因");
+    ErrorCode SALE_OUT_PROCESS_FAIL_EXISTS_RETURN = new ErrorCode(1_020_202_011, "反审核失败，订单项({})已有已审核退货，剩余已审核出库不足({})");
 
     // ========== ERP 销售退货（1-030-203-000） ==========
     ErrorCode SALE_RETURN_NOT_EXISTS = new ErrorCode(1_020_203_000, "销售退货单不存在");
@@ -101,6 +103,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_RETURN_NOT_APPROVE = new ErrorCode(1_020_203_006, "销售退货单未审核，无法操作");
     ErrorCode SALE_RETURN_FAIL_REFUND_PRICE_EXCEED = new ErrorCode(1_020_203_007, "退款金额({})超过销售退货单总金额({})");
     ErrorCode SALE_RETURN_PROCESS_FAIL_EXISTS_REFUND = new ErrorCode(1_020_203_008, "反审核失败，已存在对应的退款单");
+    ErrorCode SALE_RETURN_COST_NOT_FOUND = new ErrorCode(1_020_203_009, "找不到对应出库成本，无法审核退货。请补全出库成本，不要用现价兜底");
 
     // ========== ERP 仓库 1-030-400-000 ==========
     ErrorCode WAREHOUSE_NOT_EXISTS = new ErrorCode(1_030_400_000, "仓库不存在");
@@ -157,6 +160,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode STOCK_PERIOD_ALREADY_CLOSED = new ErrorCode(1_030_404_021, "期间 {} 已经关账");
     ErrorCode STOCK_PERIOD_NOT_CLOSED = new ErrorCode(1_030_404_022, "期间 {} 尚未关账");
     ErrorCode STOCK_PERIOD_INVALID = new ErrorCode(1_030_404_023, "期间格式错误，应为 yyyy-MM");
+    ErrorCode STOCK_PERIOD_HAS_UNAPPROVED = new ErrorCode(1_030_404_024, "关账失败，期间内还有 {} 张未审核单据，例如：{}");
+    ErrorCode STOCK_COUNT_CONCURRENT = new ErrorCode(1_030_404_025, "库存成本正在被其他单据修改，请重试");
 
     // ========== ERP 产品 1-030-500-000 ==========
     ErrorCode PRODUCT_NOT_EXISTS = new ErrorCode(1_030_500_000, "产品不存在");

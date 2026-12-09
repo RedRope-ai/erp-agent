@@ -13,8 +13,11 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
@@ -37,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -62,6 +66,10 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     private ErpSaleOutMapper saleOutMapper;
     @Resource
     private ErpSaleOutItemMapper saleOutItemMapper;
+    @Resource
+    private ErpSaleReturnMapper saleReturnMapper;
+    @Resource
+    private ErpSaleReturnItemMapper saleReturnItemMapper;
 
     @Resource
     private ErpNoRedisDAO noRedisDAO;
@@ -102,7 +110,7 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             adminUserApi.validateUser(createReqVO.getSaleUserId());
         }
         // 1.5 生成出库单号，并校验唯一性
-        String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_OUT_NO_PREFIX);
+        String no = noRedisDAO.generate(ErpNoRedisDAO.SALE_OUT_NO_PREFIX, n -> saleOutMapper.selectByNo(n) != null);
         if (saleOutMapper.selectByNo(no) != null) {
             throw exception(SALE_OUT_NO_EXISTS);
         }
@@ -220,6 +228,9 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             throw exception(SALE_OUT_PROCESS_FAIL_REASON_REQUIRED);
         }
         periodCloseService.validateBizTimeOpen(saleOut.getOutTime());
+        if (!approve) {
+            validateUnapproveNotBreakApprovedReturn(saleOut.getOrderId(), id);
+        }
 
         // 2. 更新状态
         ErpSaleOutDO updateObj = new ErpSaleOutDO().setStatus(status);
@@ -373,6 +384,30 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             updateSaleOrderOutCount(saleOut.getOrderId());
         });
 
+    }
+
+    /**
+     * 反审后剩余已审核出库不得小于已审核退货，否则退货成本会挂在一张已撤销的出库上。
+     */
+    private void validateUnapproveNotBreakApprovedReturn(Long orderId, Long currentOutId) {
+        List<ErpSaleReturnDO> approvedReturns = saleReturnMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        if (CollUtil.isEmpty(approvedReturns)) {
+            return;
+        }
+        Map<Long, BigDecimal> returnQty = saleReturnItemMapper.selectOrderItemCountSumMapByReturnIds(
+                convertList(approvedReturns, ErpSaleReturnDO::getId));
+        List<ErpSaleOutDO> approvedOuts = saleOutMapper.selectListByOrderIdAndStatus(
+                orderId, ErpAuditStatus.APPROVE.getStatus());
+        List<Long> remainingOutIds = new ArrayList<>();
+        for (ErpSaleOutDO out : approvedOuts) {
+            if (!currentOutId.equals(out.getId())) {
+                remainingOutIds.add(out.getId());
+            }
+        }
+        Map<Long, BigDecimal> outQty = saleOutItemMapper.selectOrderItemCountSumMapByOutIds(remainingOutIds);
+        ErpOrderQtyUtils.assertNotExceed(returnQty, outQty,
+                orderItemId -> String.valueOf(orderItemId), SALE_OUT_PROCESS_FAIL_EXISTS_RETURN);
     }
 
     private ErpSaleOutDO validateSaleOutExists(Long id) {

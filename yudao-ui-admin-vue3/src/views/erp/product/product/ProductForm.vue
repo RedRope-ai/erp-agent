@@ -126,6 +126,16 @@
             />
           </el-form-item>
         </el-col>
+        <el-col :span="12">
+          <el-form-item label="安全库存" prop="minStock">
+            <el-input-number
+              v-model="formData.minStock"
+              placeholder="低于该数量进入库存预警，0 表示不预警"
+              :min="0"
+              class="!w-1/1"
+            />
+          </el-form-item>
+        </el-col>
         <el-col :span="24">
           <el-form-item label="备注" prop="remark">
             <el-input type="textarea" v-model="formData.remark" placeholder="请输入备注" />
@@ -172,7 +182,8 @@ const formData = ref({
   serialEnabled: false,
   purchasePrice: undefined as number | undefined,
   salePrice: undefined as number | undefined,
-  minPrice: undefined as number | undefined
+  minPrice: undefined as number | undefined,
+  minStock: 0 as number | undefined
 })
 const formRules = reactive({
   name: [{ required: true, message: '产品名称不能为空', trigger: 'blur' }],
@@ -249,7 +260,8 @@ const resetForm = () => {
     serialEnabled: false,
     purchasePrice: undefined,
     salePrice: undefined,
-    minPrice: undefined
+    minPrice: undefined,
+    minStock: 0
   }
   formRef.value?.resetFields()
 }
