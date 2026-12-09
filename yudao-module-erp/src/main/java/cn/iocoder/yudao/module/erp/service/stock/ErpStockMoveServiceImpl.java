@@ -60,6 +60,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -203,6 +205,8 @@ public class ErpStockMoveServiceImpl implements ErpStockMoveService {
         // 2. 遍历删除，并记录操作日志
         stockMoves.forEach(stockMove -> {
             // 2.1 删除出库单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.STOCK_MOVE,
+                    stockMove.getNo(), stockMove.getId());
             stockMoveMapper.deleteById(stockMove.getId());
             // 2.2 删除出库单项
             stockMoveItemMapper.deleteByMoveId(stockMove.getId());

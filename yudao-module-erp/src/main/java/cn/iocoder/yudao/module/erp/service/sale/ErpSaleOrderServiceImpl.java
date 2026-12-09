@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
@@ -74,6 +75,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     private ErpWarehouseService warehouseService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -362,6 +365,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         // 2. 遍历删除，并记录操作日志
         saleOrders.forEach(saleOrder -> {
             // 2.1 删除订单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.SALE_ORDER,
+                    saleOrder.getNo(), saleOrder.getId());
             saleOrderMapper.deleteById(saleOrder.getId());
             // 2.2 删除订单项
             saleOrderItemMapper.deleteByOrderId(saleOrder.getId());

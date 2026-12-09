@@ -58,6 +58,8 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -201,6 +203,8 @@ public class ErpStockCheckServiceImpl implements ErpStockCheckService {
         // 2. 遍历删除，并记录操作日志
         stockChecks.forEach(stockCheck -> {
             // 2.1 删除盘点单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.STOCK_CHECK,
+                    stockCheck.getNo(), stockCheck.getId());
             stockCheckMapper.deleteById(stockCheck.getId());
             // 2.2 删除盘点单项
             stockCheckItemMapper.deleteByCheckId(stockCheck.getId());

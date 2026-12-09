@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
@@ -66,6 +67,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
     private ErpSaleReturnMapper saleReturnMapper;
     @Mock
     private ErpSaleReturnItemMapper saleReturnItemMapper;
+    @Mock
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Test
     public void testUpdateSaleInReceiptPrice_sameValueDifferentScale() {

@@ -22,6 +22,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
@@ -78,6 +79,8 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
     @Resource
     private ErpSerialNumberService serialNumberService;
     @Resource
@@ -303,6 +306,8 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         // 2. 遍历删除，并记录操作日志
         saleReturns.forEach(saleReturn -> {
             // 2.1 删除订单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.SALE_RETURN,
+                    saleReturn.getNo(), saleReturn.getId());
             saleReturnMapper.deleteById(saleReturn.getId());
             // 2.2 删除订单项
             saleReturnItemMapper.deleteByReturnId(saleReturn.getId());

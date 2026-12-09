@@ -12,6 +12,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
@@ -72,6 +73,8 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     private ErpPurchaseReturnMapper purchaseReturnMapper;
     @Mock
     private ErpPurchaseReturnItemMapper purchaseReturnItemMapper;
+    @Mock
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Test
     public void testUpdatePurchaseInStatus_approveReceivesFromInTransit() {

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnItemMappe
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
@@ -57,6 +58,8 @@ public class ErpPurchaseReturnServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockPeriodCloseService periodCloseService;
     @Mock
     private ErpSerialNumberService serialNumberService;
+    @Mock
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Test
     public void testUpdatePurchaseReturnRefundPrice_sameValueDifferentScale() {

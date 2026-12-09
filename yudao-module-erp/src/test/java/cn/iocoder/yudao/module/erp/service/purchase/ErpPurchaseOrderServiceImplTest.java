@@ -14,11 +14,13 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpWarehouseService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
@@ -66,6 +68,8 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpSupplierProductMapper supplierProductMapper;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
+    @Mock
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Test
     public void testCreatePurchaseOrder_productNotInSupplier() {
@@ -249,6 +253,20 @@ public class ErpPurchaseOrderServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> purchaseOrderService.updatePurchaseOrderInCount(1L,
                 Map.of(10L, new BigDecimal("4"))), PURCHASE_ORDER_ITEM_IN_FAIL_PRODUCT_EXCEED, "商品", new BigDecimal("3"));
         verify(purchaseOrderItemMapper, never()).updateById(any(ErpPurchaseOrderItemDO.class));
+    }
+
+    @Test
+    public void testDeletePurchaseOrder_releasesZombieNoBeforeDelete() {
+        when(purchaseOrderMapper.selectByIds(List.of(12L))).thenReturn(List.of(
+                new ErpPurchaseOrderDO().setId(12L).setNo("CGDD20261209000003")
+                        .setStatus(ErpAuditStatus.PROCESS.getStatus())));
+
+        purchaseOrderService.deletePurchaseOrder(List.of(12L));
+
+        InOrder inOrder = inOrder(bizNoDuplicateService, purchaseOrderMapper);
+        inOrder.verify(bizNoDuplicateService).releaseDeletedNo(
+                ErpBizNoDuplicateService.PURCHASE_ORDER, "CGDD20261209000003", 12L);
+        inOrder.verify(purchaseOrderMapper).deleteById(12L);
     }
 
 }

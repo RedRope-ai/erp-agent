@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockBatchService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
@@ -94,6 +95,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
     private AdminUserApi adminUserApi;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -376,6 +379,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         // 2. 遍历删除，并记录操作日志
         saleOuts.forEach(saleOut -> {
             // 2.1 删除订单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.SALE_OUT,
+                    saleOut.getNo(), saleOut.getId());
             saleOutMapper.deleteById(saleOut.getId());
             // 2.2 删除订单项
             saleOutItemMapper.deleteByOutId(saleOut.getId());

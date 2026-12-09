@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleReturnService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -65,6 +66,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
 
     @Resource
     private AdminUserApi adminUserApi;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -227,6 +230,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         // 2. 遍历删除，并记录操作日志
         receipts.forEach(receipt -> {
             // 2.1 删除收款单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.FINANCE_RECEIPT,
+                    receipt.getNo(), receipt.getId());
             financeReceiptMapper.deleteById(receipt.getId());
             // 2.2 删除收款单项
             List<ErpFinanceReceiptItemDO> receiptItems = financeReceiptItemMapper.selectListByReceiptId(receipt.getId());

@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,8 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockService stockService;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
+    @Mock
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Test
     public void testUpdateSaleOrderOutCount_sameValueDifferentScale() {

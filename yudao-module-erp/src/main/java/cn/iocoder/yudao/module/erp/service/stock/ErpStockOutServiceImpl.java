@@ -61,6 +61,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpBizNoDuplicateService bizNoDuplicateService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -193,6 +195,8 @@ public class ErpStockOutServiceImpl implements ErpStockOutService {
         // 2. 遍历删除，并记录操作日志
         stockOuts.forEach(stockOut -> {
             // 2.1 删除出库单
+            bizNoDuplicateService.releaseDeletedNo(ErpBizNoDuplicateService.STOCK_OUT,
+                    stockOut.getNo(), stockOut.getId());
             stockOutMapper.deleteById(stockOut.getId());
             // 2.2 删除出库单项
             stockOutItemMapper.deleteByOutId(stockOut.getId());
