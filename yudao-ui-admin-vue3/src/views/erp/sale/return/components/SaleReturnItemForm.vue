@@ -86,6 +86,30 @@
           </el-form-item>
         </template>
       </el-table-column>
+      <el-table-column v-if="hasSerialColumn" min-width="220">
+        <template #header>
+          <span>序列号</span>
+          <el-tooltip placement="top" content="多个序列号用逗号分隔；个数必须等于退货数量，审核时校验">
+            <Icon icon="ep:question-filled" class="ml-4px cursor-pointer" />
+          </el-tooltip>
+        </template>
+        <template #default="{ row }">
+          <el-form-item class="mb-0px!">
+            <el-input
+              v-model="row.serialNos"
+              :disabled="!row.serialEnabled"
+              :placeholder="row.serialEnabled ? '必填，已售序列号' : '该产品未启用序列号'"
+            />
+            <div
+              v-if="row.serialEnabled"
+              class="w-full text-11px leading-4"
+              :class="serialHint(row).color"
+            >
+              {{ serialHint(row).text }}
+            </div>
+          </el-form-item>
+        </template>
+      </el-table-column>
       <el-table-column label="数量" prop="count" fixed="right" min-width="140">
         <template #default="{ row, $index }">
           <el-form-item :prop="`${$index}.count`" :rules="formRules.count" class="mb-0px!">
@@ -187,6 +211,7 @@
 import { StockApi } from '@/api/erp/stock/stock'
 import {
   erpCountInputFormatter,
+  erpParseSerialNos,
   erpPriceInputFormatter,
   erpPriceMultiply,
   getSumValue
@@ -207,6 +232,7 @@ const formRules = reactive({
 const formRef = ref() // 表单 Ref
 const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
 const defaultWarehouse = ref<WarehouseVO>() // 默认仓库
+const hasSerialColumn = computed(() => formData.value.some((r) => r.serialEnabled))
 
 /** 初始化设置出库项 */
 watch(
@@ -289,11 +315,42 @@ const setStockCount = async (row: any) => {
   row.stockCount = count || 0
 }
 
+const serialHint = (row: any) => {
+  const need = Number(row.count ?? 0)
+  const filled = erpParseSerialNos(row.serialNos).length
+  if (need <= 0) return { text: '', color: '' }
+  if (!Number.isInteger(need)) {
+    return { text: `数量须为整数，当前 ${need}`, color: 'text-[#f56c6c]' }
+  }
+  if (filled === need) {
+    return { text: `已填 ${filled} / 应填 ${need}`, color: 'text-[#909399]' }
+  }
+  return { text: `已填 ${filled} / 应填 ${need}，不一致`, color: 'text-[#f56c6c]' }
+}
+
 /** 表单校验 */
 const validate = () => {
   return formRef.value.validate()
 }
-defineExpose({ validate })
+
+const getSerialCountWarnings = () => {
+  const warnings: string[] = []
+  formData.value.forEach((row, index) => {
+    if (!row.serialEnabled) return
+    const need = Number(row.count ?? 0)
+    if (need <= 0) return
+    if (!Number.isInteger(need)) {
+      warnings.push(`第 ${index + 1} 行「${row.productName}」：启用序列号的产品，数量必须是整数（当前 ${need}）`)
+      return
+    }
+    const filled = erpParseSerialNos(row.serialNos).length
+    if (filled !== need) {
+      warnings.push(`第 ${index + 1} 行「${row.productName}」：退货数量 ${need}，已填序列号 ${filled} 个`)
+    }
+  })
+  return warnings
+}
+defineExpose({ validate, getSerialCountWarnings })
 
 /** 初始化 */
 onMounted(async () => {

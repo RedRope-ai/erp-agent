@@ -10,6 +10,8 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
@@ -51,6 +53,8 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
     private ErpStockRecordService stockRecordService;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
+    @Mock
+    private ErpSerialNumberService serialNumberService;
 
     @Test
     public void testUpdateSaleReturnRefundPrice_sameValueDifferentScale() {
@@ -100,7 +104,8 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(1);
         when(saleReturnItemMapper.selectListByReturnId(1L)).thenReturn(List.of(
                 new ErpSaleReturnItemDO().setId(21L).setReturnId(1L).setOrderItemId(10L)
-                        .setProductId(100L).setWarehouseId(2L).setCount(new BigDecimal("3"))));
+                        .setProductId(100L).setWarehouseId(2L).setCount(new BigDecimal("3"))
+                        .setSerialNos("SN1,SN2,SN3")));
         when(saleOutMapper.selectListByOrderIdAndStatus(9L, ErpAuditStatus.APPROVE.getStatus()))
                 .thenReturn(List.of(new ErpSaleOutDO().setId(30L)));
         when(saleOutItemMapper.selectListByOutIds(List.of(30L))).thenReturn(List.of(
@@ -115,6 +120,8 @@ public class ErpSaleReturnServiceImplTest extends BaseMockitoUnitTest {
         verify(stockRecordService).createStockRecord(captor.capture());
         assertEquals(new BigDecimal("5"), captor.getValue().getCostPrice());
         assertEquals(new BigDecimal("3"), captor.getValue().getCount());
+        verify(serialNumberService).saleReturn(100L, 2L, "SN1,SN2,SN3", new BigDecimal("3"),
+                ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 1L, 21L);
     }
 
 }

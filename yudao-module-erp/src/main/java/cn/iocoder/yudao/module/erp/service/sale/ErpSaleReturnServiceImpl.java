@@ -23,6 +23,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
@@ -79,6 +80,8 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
     private ErpStockService stockService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpSerialNumberService serialNumberService;
     @Resource
     private ErpSaleOutMapper saleOutMapper;
     @Resource
@@ -219,8 +222,14 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
             if (approve) {
                 saleReturnItemMapper.updateById(new ErpSaleReturnItemDO().setId(saleReturnItem.getId())
                         .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
+                serialNumberService.saleReturn(saleReturnItem.getProductId(), saleReturnItem.getWarehouseId(),
+                        saleReturnItem.getSerialNos(), saleReturnItem.getCount(),
+                        bizType, saleReturnItem.getReturnId(), saleReturnItem.getId());
             }
         });
+        if (!approve) {
+            serialNumberService.unSaleReturn(ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), id);
+        }
     }
 
     @Override

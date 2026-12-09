@@ -131,6 +131,9 @@ public class ErpSaleReturnRespVO {
         @Schema(description = "备注", example = "随便")
         private String remark;
 
+        @Schema(description = "序列号，逗号分隔")
+        private String serialNos;
+
         @Schema(description = "退货单位成本")
         private BigDecimal costPrice;
 
@@ -145,6 +148,8 @@ public class ErpSaleReturnRespVO {
         private String productBarCode;
         @Schema(description = "产品单位名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "盒")
         private String productUnitName;
+        @Schema(description = "是否启用序列号")
+        private Boolean serialEnabled;
 
         @Schema(description = "库存数量", requiredMode = Schema.RequiredMode.REQUIRED, example = "100.00")
         private BigDecimal stockCount; // 该字段仅仅在“详情”和“编辑”时使用

@@ -17,8 +17,10 @@ import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_COUNT_NOT_INTEGER;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_COUNT_NOT_MATCH;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_DUPLICATE;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_NOT_IN_STOCK;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_NOT_SOLD;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SERIAL_NUMBER_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -128,17 +130,68 @@ public class ErpSerialNumberServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testMarkReturned() {
+    public void testSaleReturn_restoresInStockThenUnapproveSellsAgain() {
         when(serialNumberMapper.selectByProductIdAndSerialNo(100L, "SN1"))
                 .thenReturn(new ErpSerialNumberDO().setId(1L).setSerialNo("SN1")
-                        .setStatus(ErpSerialStatusEnum.SOLD.getStatus()));
+                        .setWarehouseId(9L).setStatus(ErpSerialStatusEnum.SOLD.getStatus()));
 
-        serialNumberService.markReturned(100L, "SN1",
+        serialNumberService.saleReturn(100L, 2L, "SN1", BigDecimal.ONE,
                 ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 7L, 71L);
 
-        ArgumentCaptor<ErpSerialNumberDO> captor = ArgumentCaptor.forClass(ErpSerialNumberDO.class);
-        verify(serialNumberMapper).updateById(captor.capture());
-        assertEquals(ErpSerialStatusEnum.RETURNED.getStatus(), captor.getValue().getStatus());
+        ArgumentCaptor<ErpSerialNumberDO> restoreCaptor = ArgumentCaptor.forClass(ErpSerialNumberDO.class);
+        verify(serialNumberMapper).updateById(restoreCaptor.capture());
+        assertEquals(ErpSerialStatusEnum.IN_STOCK.getStatus(), restoreCaptor.getValue().getStatus());
+        assertEquals(2L, restoreCaptor.getValue().getWarehouseId());
+
+        when(serialNumberMapper.selectListByBiz(ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 7L))
+                .thenReturn(List.of(new ErpSerialNumberDO().setId(1L).setSerialNo("SN1")
+                        .setStatus(ErpSerialStatusEnum.IN_STOCK.getStatus())));
+        serialNumberService.unSaleReturn(ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 7L);
+
+        ArgumentCaptor<ErpSerialNumberDO> soldCaptor = ArgumentCaptor.forClass(ErpSerialNumberDO.class);
+        verify(serialNumberMapper, org.mockito.Mockito.times(2)).updateById(soldCaptor.capture());
+        assertEquals(ErpSerialStatusEnum.SOLD.getStatus(), soldCaptor.getAllValues().get(1).getStatus());
+    }
+
+    @Test
+    public void testSaleReturn_notSold() {
+        when(serialNumberMapper.selectByProductIdAndSerialNo(100L, "SN1"))
+                .thenReturn(new ErpSerialNumberDO().setId(1L).setSerialNo("SN1")
+                        .setStatus(ErpSerialStatusEnum.IN_STOCK.getStatus()));
+
+        assertServiceException(() -> serialNumberService.saleReturn(100L, 2L, "SN1", BigDecimal.ONE,
+                ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 7L, 71L), SERIAL_NUMBER_NOT_SOLD, "SN1");
+    }
+
+    @Test
+    public void testSaleReturn_countNotMatch() {
+        assertServiceException(() -> serialNumberService.saleReturn(100L, 2L, "SN1,SN2", BigDecimal.ONE,
+                ErpStockRecordBizTypeEnum.SALE_RETURN.getType(), 7L, 71L),
+                SERIAL_NUMBER_COUNT_NOT_MATCH, 2, "1");
+        verify(serialNumberMapper, never()).updateById(any(ErpSerialNumberDO.class));
+    }
+
+    @Test
+    public void testPurchaseReturn_marksReturnedThenUnapproveRestores() {
+        when(serialNumberMapper.selectByProductIdAndSerialNo(100L, "SN1"))
+                .thenReturn(new ErpSerialNumberDO().setId(1L).setSerialNo("SN1")
+                        .setWarehouseId(2L).setStatus(ErpSerialStatusEnum.IN_STOCK.getStatus()));
+
+        serialNumberService.purchaseReturn(100L, 2L, "SN1", BigDecimal.ONE,
+                ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType(), 6L, 61L);
+
+        ArgumentCaptor<ErpSerialNumberDO> returnedCaptor = ArgumentCaptor.forClass(ErpSerialNumberDO.class);
+        verify(serialNumberMapper).updateById(returnedCaptor.capture());
+        assertEquals(ErpSerialStatusEnum.RETURNED.getStatus(), returnedCaptor.getValue().getStatus());
+
+        when(serialNumberMapper.selectListByBiz(ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType(), 6L))
+                .thenReturn(List.of(new ErpSerialNumberDO().setId(1L).setSerialNo("SN1")
+                        .setStatus(ErpSerialStatusEnum.RETURNED.getStatus())));
+        serialNumberService.unPurchaseReturn(ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType(), 6L);
+
+        ArgumentCaptor<ErpSerialNumberDO> stockCaptor = ArgumentCaptor.forClass(ErpSerialNumberDO.class);
+        verify(serialNumberMapper, org.mockito.Mockito.times(2)).updateById(stockCaptor.capture());
+        assertEquals(ErpSerialStatusEnum.IN_STOCK.getStatus(), stockCaptor.getAllValues().get(1).getStatus());
     }
 
 }

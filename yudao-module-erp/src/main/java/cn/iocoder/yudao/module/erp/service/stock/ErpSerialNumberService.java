@@ -37,9 +37,27 @@ public interface ErpSerialNumberService {
     void unOutbound(Integer bizType, Long bizId);
 
     /**
-     * 退货：SOLD → RETURNED。退货菜单停用时仍提供给单测。
+     * 销售退货审核：SOLD → IN_STOCK，并落到退货仓库，退回的货可以再次出库。
+     * 启用序列号时，序列号个数必须等于退货数量。
      */
-    void markReturned(Long productId, String serialNo, Integer bizType, Long bizId, Long bizItemId);
+    void saleReturn(Long productId, Long warehouseId, String serialNos, BigDecimal count,
+                    Integer bizType, Long bizId, Long bizItemId);
+
+    /**
+     * 销售退货反审：本单退回的序列号 IN_STOCK → SOLD。
+     */
+    void unSaleReturn(Integer bizType, Long bizId);
+
+    /**
+     * 采购退货审核：IN_STOCK → RETURNED。启用序列号时，序列号个数必须等于退货数量。
+     */
+    void purchaseReturn(Long productId, Long warehouseId, String serialNos, BigDecimal count,
+                        Integer bizType, Long bizId, Long bizItemId);
+
+    /**
+     * 采购退货反审：本单退给供应商的序列号 RETURNED → IN_STOCK。
+     */
+    void unPurchaseReturn(Integer bizType, Long bizId);
 
     List<ErpSerialNumberDO> getInStockList(Long productId, Long warehouseId);
 

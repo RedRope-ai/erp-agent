@@ -18,6 +18,7 @@ import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
+import cn.iocoder.yudao.module.erp.service.stock.ErpSerialNumberService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockCostSnapshot;
@@ -69,6 +70,8 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
     private ErpStockRecordService stockRecordService;
     @Resource
     private ErpStockPeriodCloseService periodCloseService;
+    @Resource
+    private ErpSerialNumberService serialNumberService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -196,8 +199,14 @@ public class ErpPurchaseReturnServiceImpl implements ErpPurchaseReturnService {
             if (approve) {
                 purchaseReturnItemMapper.updateById(new ErpPurchaseReturnItemDO().setId(purchaseReturnItem.getId())
                         .setCostPrice(snapshot.getCostPrice()).setCostAmount(snapshot.getCostAmount()));
+                serialNumberService.purchaseReturn(purchaseReturnItem.getProductId(), purchaseReturnItem.getWarehouseId(),
+                        purchaseReturnItem.getSerialNos(), purchaseReturnItem.getCount(),
+                        bizType, purchaseReturnItem.getReturnId(), purchaseReturnItem.getId());
             }
         });
+        if (!approve) {
+            serialNumberService.unPurchaseReturn(ErpStockRecordBizTypeEnum.PURCHASE_RETURN.getType(), id);
+        }
     }
 
     @Override

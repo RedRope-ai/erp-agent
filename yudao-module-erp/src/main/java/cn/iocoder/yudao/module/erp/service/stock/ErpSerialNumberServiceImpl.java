@@ -108,14 +108,73 @@ public class ErpSerialNumberServiceImpl implements ErpSerialNumberService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void markReturned(Long productId, String serialNo, Integer bizType, Long bizId, Long bizItemId) {
-        ErpSerialNumberDO serial = serialNumberMapper.selectByProductIdAndSerialNo(productId, serialNo);
-        if (serial == null || !ErpSerialStatusEnum.SOLD.getStatus().equals(serial.getStatus())) {
-            throw exception(SERIAL_NUMBER_NOT_SOLD, serialNo);
+    public void saleReturn(Long productId, Long warehouseId, String serialNos, BigDecimal count,
+                           Integer bizType, Long bizId, Long bizItemId) {
+        List<String> serialList = requireSerialsIfEnabled(productId, serialNos, count);
+        if (CollUtil.isEmpty(serialList)) {
+            return;
         }
-        serialNumberMapper.updateById(new ErpSerialNumberDO().setId(serial.getId())
-                .setStatus(ErpSerialStatusEnum.RETURNED.getStatus())
-                .setBizType(bizType).setBizId(bizId).setBizItemId(bizItemId));
+        validateSerialCount(count, serialList);
+        for (String serialNo : serialList) {
+            ErpSerialNumberDO serial = serialNumberMapper.selectByProductIdAndSerialNo(productId, serialNo);
+            if (serial == null || !ErpSerialStatusEnum.SOLD.getStatus().equals(serial.getStatus())) {
+                throw exception(SERIAL_NUMBER_NOT_SOLD, serialNo);
+            }
+            serialNumberMapper.updateById(new ErpSerialNumberDO().setId(serial.getId())
+                    .setStatus(ErpSerialStatusEnum.IN_STOCK.getStatus())
+                    .setWarehouseId(warehouseId)
+                    .setBizType(bizType).setBizId(bizId).setBizItemId(bizItemId));
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unSaleReturn(Integer bizType, Long bizId) {
+        List<ErpSerialNumberDO> serials = serialNumberMapper.selectListByBiz(bizType, bizId);
+        for (ErpSerialNumberDO serial : serials) {
+            if (!ErpSerialStatusEnum.IN_STOCK.getStatus().equals(serial.getStatus())) {
+                throw exception(SERIAL_NUMBER_UNAPPROVE_FAIL, serial.getSerialNo());
+            }
+            serialNumberMapper.updateById(new ErpSerialNumberDO().setId(serial.getId())
+                    .setStatus(ErpSerialStatusEnum.SOLD.getStatus()));
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void purchaseReturn(Long productId, Long warehouseId, String serialNos, BigDecimal count,
+                               Integer bizType, Long bizId, Long bizItemId) {
+        List<String> serialList = requireSerialsIfEnabled(productId, serialNos, count);
+        if (CollUtil.isEmpty(serialList)) {
+            return;
+        }
+        validateSerialCount(count, serialList);
+        for (String serialNo : serialList) {
+            ErpSerialNumberDO serial = serialNumberMapper.selectByProductIdAndSerialNo(productId, serialNo);
+            if (serial == null || !ErpSerialStatusEnum.IN_STOCK.getStatus().equals(serial.getStatus())) {
+                throw exception(SERIAL_NUMBER_NOT_IN_STOCK, serialNo);
+            }
+            if (warehouseId != null && serial.getWarehouseId() != null
+                    && !warehouseId.equals(serial.getWarehouseId())) {
+                throw exception(SERIAL_NUMBER_WAREHOUSE_NOT_MATCH, serialNo);
+            }
+            serialNumberMapper.updateById(new ErpSerialNumberDO().setId(serial.getId())
+                    .setStatus(ErpSerialStatusEnum.RETURNED.getStatus())
+                    .setBizType(bizType).setBizId(bizId).setBizItemId(bizItemId));
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unPurchaseReturn(Integer bizType, Long bizId) {
+        List<ErpSerialNumberDO> serials = serialNumberMapper.selectListByBiz(bizType, bizId);
+        for (ErpSerialNumberDO serial : serials) {
+            if (!ErpSerialStatusEnum.RETURNED.getStatus().equals(serial.getStatus())) {
+                throw exception(SERIAL_NUMBER_UNAPPROVE_FAIL, serial.getSerialNo());
+            }
+            serialNumberMapper.updateById(new ErpSerialNumberDO().setId(serial.getId())
+                    .setStatus(ErpSerialStatusEnum.IN_STOCK.getStatus()));
+        }
     }
 
     @Override

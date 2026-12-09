@@ -92,6 +92,10 @@ public class ErpPurchaseReturnItemDO extends BaseDO {
      */
     private String remark;
     /**
+     * 序列号，逗号分隔。采购退货审核时把这些号从在库改为已退。
+     */
+    private String serialNos;
+    /**
      * 退货单位成本（出库时的移动平均）
      */
     private BigDecimal costPrice;

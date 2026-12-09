@@ -170,7 +170,8 @@ import { PurchaseReturnApi, PurchaseReturnVO } from '@/api/erp/purchase/return'
 import PurchaseReturnItemForm from './components/PurchaseReturnItemForm.vue'
 import { SupplierApi, SupplierVO } from '@/api/erp/purchase/supplier'
 import { AccountApi, AccountVO } from '@/api/erp/finance/account'
-import { erpPriceInputFormatter, erpPriceMultiply } from '@/utils'
+import { ElMessageBox } from 'element-plus'
+import { erpPriceInputFormatter, erpPriceMultiply, escapeHtml } from '@/utils'
 import PurchaseOrderReturnEnableList from '@/views/erp/purchase/order/components/PurchaseOrderReturnEnableList.vue'
 import { PurchaseOrderItemVO, PurchaseOrderVO } from '@/api/erp/purchase/order'
 import * as UserApi from '@/api/system/user'
@@ -292,6 +293,7 @@ const submitForm = async () => {
   // 校验表单
   await formRef.value.validate()
   await itemFormRef.value.validate()
+  if (!(await confirmSerialMismatch())) return
   // 提交请求
   formLoading.value = true
   try {
@@ -308,6 +310,28 @@ const submitForm = async () => {
     emit('success')
   } finally {
     formLoading.value = false
+  }
+}
+
+/** 序列号个数和退货数量不一致时提醒，审核仍会拦截 */
+const confirmSerialMismatch = async () => {
+  const warnings: string[] = itemFormRef.value?.getSerialCountWarnings?.() ?? []
+  if (warnings.length === 0) return true
+  const html =
+    '<div>以下明细的序列号个数与退货数量不一致，保存后审核时会被拦截：</div>' +
+    '<ul style="margin:8px 0 0 16px;padding:0">' +
+    warnings.map((w) => `<li style="margin-bottom:4px">${escapeHtml(w)}</li>`).join('') +
+    '</ul>'
+  try {
+    await ElMessageBox.confirm(html, '序列号数量不一致', {
+      dangerouslyUseHTMLString: true,
+      confirmButtonText: '仍要保存',
+      cancelButtonText: '返回修改',
+      type: 'warning'
+    })
+    return true
+  } catch {
+    return false
   }
 }
 
