@@ -3,6 +3,7 @@ import { computed, defineComponent, unref } from 'vue'
 import { useAppStore } from '@/store/modules/app'
 import { Backtop } from '@/components/Backtop'
 import { Setting } from '@/layout/components/Setting'
+import AgentFloatBall from '@/views/erp/agent/components/AgentFloatBall.vue'
 import { useRenderLayout } from './components/useRenderLayout'
 import { useDesign } from '@/hooks/web/useDesign'
 import { getLayoutRenderMode } from '@/utils/layout'
@@ -74,6 +75,8 @@ export default defineComponent({
         {renderLayout()}
 
         <Backtop></Backtop>
+
+        <AgentFloatBall />
 
         {hideSetting ? undefined : <Setting></Setting>}
       </section>

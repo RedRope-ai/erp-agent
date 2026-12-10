@@ -35,16 +35,15 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
     server: {
       port: env.VITE_PORT, // 端口号
       host: '0.0.0.0',
-      open: env.VITE_OPEN === 'true'
-      // 本地跨域代理. 目前注释的原因：暂时没有用途，server 端已经支持跨域
-      // proxy: {
-      //   ['/admin-api']: {
-      //     target: env.VITE_BASE_URL,
-      //     ws: false,
-      //     changeOrigin: true,
-      //     rewrite: (path) => path.replace(new RegExp(`^/admin-api`), ''),
-      //   },
-      // },
+      open: env.VITE_OPEN === 'true',
+      // ERP 接口走后端 CORS；助手服务单独代理，避免管理端直连 8100 的跨域
+      proxy: {
+        '/agent-api': {
+          target: 'http://127.0.0.1:8100',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/agent-api/, '')
+        }
+      }
     },
     // 项目使用的vite插件。 单独提取到build/vite/plugin中管理
     plugins: createVitePlugins(isBuild, env),

@@ -19,6 +19,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_DOCALERT_ENABLE: string
   readonly VITE_BASE_URL: string
   readonly VITE_API_URL: string
+  // 智能助手服务，开发环境由 vite 代理到 127.0.0.1:8100
+  readonly VITE_AGENT_BASE_URL?: string
   readonly VITE_BASE_PATH: string
   readonly VITE_DROP_DEBUGGER: string
   readonly VITE_DROP_CONSOLE: string

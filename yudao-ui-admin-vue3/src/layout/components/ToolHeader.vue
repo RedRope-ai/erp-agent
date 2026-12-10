@@ -16,6 +16,7 @@ import { useAppStore } from '@/store/modules/app'
 import { useDesign } from '@/hooks/web/useDesign'
 import { Icon } from '@/components/Icon'
 import { checkPermi } from '@/utils/permission'
+import { useErpAgentStore } from '@/store/modules/erpAgent'
 import { isHorizontalMenuLayout, isMixedNavLayout, isTwoColumnLayout } from '@/utils/layout'
 
 const { getPrefixCls, variables } = useDesign()
@@ -64,6 +65,8 @@ export default defineComponent({
   setup() {
     const { t } = useI18n()
     const { openSetting } = useSetting()
+    const agentStore = useErpAgentStore()
+    const showAgent = computed(() => checkPermi(['erp:agent:query']))
     const showSidebarControl = computed(
       () => !isHorizontalMenuLayout(layout.value) || isMixedNavLayout(layout.value)
     )
@@ -264,6 +267,17 @@ export default defineComponent({
               class="header-action"
               color="var(--top-header-text-color)"
             ></LocaleDropdown>
+          ) : undefined}
+          {showAgent.value ? (
+            <button
+              type="button"
+              class={['header-action', `${prefixCls}__action`]}
+              title="智能助手"
+              aria-label="智能助手"
+              onClick={() => agentStore.openPanel()}
+            >
+              <Icon color="var(--top-header-text-color)" size={18} icon="ep:chat-dot-round" />
+            </button>
           ) : undefined}
           {message.value ? (
             <Message class="header-action" color="var(--top-header-text-color)"></Message>
