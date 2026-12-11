@@ -16,3 +16,7 @@ class AgentState(TypedDict, total=False):
     error: str | None
     probe_erp: bool
     reply: str
+    confidence: float
+    refuse_reason: str | None
+    missing_slots: list[str]
+    intent_zh: str

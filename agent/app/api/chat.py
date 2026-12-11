@@ -23,11 +23,13 @@ class ChatResponse(BaseModel):
     citations: list = Field(default_factory=list)
     pendingAction: dict | None = None
     traceId: str | None = None
+    slots: dict = Field(default_factory=dict)
+    confidence: float | None = None
 
 
 @router.get("/healthz")
 async def healthz():
-    return {"status": "ok", "service": "juyuan-erp-agent", "graph": "echo"}
+    return {"status": "ok", "service": "juyuan-erp-agent", "graph": "intent"}
 
 
 @router.post("/api/v1/chat", response_model=ChatResponse)
@@ -58,8 +60,10 @@ async def chat(
     return ChatResponse(
         sessionId=session_id,
         reply=result.get("reply") or "",
-        intent=result.get("intent") or "echo",
+        intent=result.get("intent") or "unknown",
         citations=result.get("citations") or [],
         pendingAction=result.get("pending_action"),
         traceId=None,
+        slots=result.get("slots") or {},
+        confidence=result.get("confidence"),
     )

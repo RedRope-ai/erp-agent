@@ -10,7 +10,7 @@ export interface AgentChatMessage {
 }
 
 const welcome =
-  '我是聚源进销存助手。当前是工程骨架阶段：可以打个招呼，或点「探测库存连通」验证登录权限。后续会按阶段接入库存问数、预警解读、补货草稿等。'
+  '我是聚源进销存助手。可以说「主仓鼠标还有多少」「哪些货低于安全库存」「2026-11 关不了账」。自动审核/关账会被拒绝。查数能力下一阶段接通。'
 
 const newId = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID

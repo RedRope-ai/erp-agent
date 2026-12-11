@@ -6,15 +6,15 @@
           <Icon icon="ep:chat-dot-round" :size="20" />
           <div>
             <div class="agent-page__name">聚源助手</div>
-            <div class="agent-page__phase">Agent-0 工程骨架</div>
+            <div class="agent-page__phase">Agent-1 意图识别</div>
           </div>
         </div>
         <p class="agent-page__desc">
-          用当前登录账号问进销存，权限仍走 ERP。本阶段只验证对话链路与库存只读探针。
+          用当前登录账号问进销存。本阶段先识别意图并拒答越权写操作；库存数字要等数据中台接通后才查。
         </p>
         <div class="agent-page__roadmap">
-          <div class="is-now">当前：回声 / 库存连通</div>
-          <div>后续：问数、预警、补货草稿、关账说明、知识库</div>
+          <div class="is-now">当前：意图 / 拒答 / 澄清</div>
+          <div>后续：只读问数、RAG、记忆、补货草稿确认</div>
         </div>
       </aside>
       <section class="agent-page__main">

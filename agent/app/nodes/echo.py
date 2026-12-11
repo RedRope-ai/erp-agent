@@ -5,21 +5,11 @@ import httpx
 from app.config import get_settings
 from app.erp_client import ErpApiError, ErpClient
 from app.graph.state import AgentState
-
-
-def _last_human_text(state: AgentState) -> str:
-    messages = state.get("messages") or []
-    for item in reversed(messages):
-        role = (item.get("role") or item.get("type") or "").lower()
-        if role in ("human", "user"):
-            return str(item.get("content") or "")
-    if messages:
-        return str(messages[-1].get("content") or "")
-    return ""
+from app.nodes.common import last_human_text
 
 
 async def echo_node(state: AgentState) -> dict:
-    message = _last_human_text(state)
+    message = last_human_text(state)
     if not state.get("probe_erp"):
         return {
             "intent": "echo",
