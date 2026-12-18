@@ -95,7 +95,9 @@ public class ErpCustomerController {
     @Operation(summary = "获得客户精简列表", description = "只包含被开启的客户，主要用于前端的下拉选项")
     public CommonResult<List<ErpCustomerRespVO>> getCustomerSimpleList() {
         List<ErpCustomerDO> list = customerService.getCustomerListByStatus(CommonStatusEnum.ENABLE.getStatus());
-        return success(convertList(list, customer -> new ErpCustomerRespVO().setId(customer.getId()).setName(customer.getName())));
+        return success(convertList(list, customer -> new ErpCustomerRespVO()
+                .setId(customer.getId()).setName(customer.getName())
+                .setCountry(customer.getCountry()).setCurrency(customer.getCurrency())));
     }
 
     @GetMapping("/export-excel")

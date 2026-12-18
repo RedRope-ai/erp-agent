@@ -17,6 +17,8 @@ export interface CustomerVO {
   bankName: string // 开户行
   bankAccount: string // 开户账号
   bankAddress: string // 开户地址
+  country?: string // 国别
+  currency?: string // 结算币种
 }
 
 // ERP 客户 API

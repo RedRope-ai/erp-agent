@@ -63,6 +63,12 @@ public class ErpSupplierDO extends BaseDO {
      */
     private Integer status;
     /**
+     * 供应商类型
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.erp.enums.purchase.ErpSupplierTypeEnum}
+     */
+    private Integer supplierType;
+    /**
      * 排序
      */
     private Integer sort;

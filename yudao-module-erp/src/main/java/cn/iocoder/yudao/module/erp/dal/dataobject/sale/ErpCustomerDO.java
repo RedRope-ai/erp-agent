@@ -86,5 +86,13 @@ public class ErpCustomerDO extends BaseDO {
      * 开户地址
      */
     private String bankAddress;
+    /**
+     * 国别
+     */
+    private String country;
+    /**
+     * 结算币种，如 USD / EUR / JPY
+     */
+    private String currency;
 
 }

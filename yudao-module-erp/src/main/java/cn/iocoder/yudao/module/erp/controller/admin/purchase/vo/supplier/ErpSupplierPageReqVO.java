@@ -21,4 +21,7 @@ public class ErpSupplierPageReqVO extends PageParam {
     @Schema(description = "联系电话", example = "18818288888")
     private String telephone;
 
+    @Schema(description = "供应商类型：10 工厂 / 20 货代 / 30 其他", example = "10")
+    private Integer supplierType;
+
 }

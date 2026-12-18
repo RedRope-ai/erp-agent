@@ -25,6 +25,10 @@
           </el-radio>
         </el-radio-group>
       </el-form-item>
+      <el-form-item label="直发仓" prop="dropshipFlag">
+        <el-switch v-model="formData.dropshipFlag" />
+        <span class="ml-8px text-12px text-gray-400">租户下仅允许一个；不参与普通销售默认仓</span>
+      </el-form-item>
       <el-form-item label="仓储费" prop="warehousePrice">
         <el-input-number
           v-model="formData.warehousePrice"
@@ -88,7 +92,8 @@ const formData = ref({
   principal: undefined as string | undefined,
   warehousePrice: undefined as number | undefined,
   truckagePrice: undefined as number | undefined,
-  status: undefined as number | undefined
+  status: undefined as number | undefined,
+  dropshipFlag: false
 })
 const formRules = reactive({
   name: [{ required: true, message: '仓库名称不能为空', trigger: 'blur' }],
@@ -151,7 +156,8 @@ const resetForm = () => {
     principal: undefined,
     warehousePrice: undefined,
     truckagePrice: undefined,
-    status: CommonStatusEnum.ENABLE
+    status: CommonStatusEnum.ENABLE,
+    dropshipFlag: false
   }
   formRef.value?.resetFields()
 }

@@ -39,6 +39,16 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
+          <el-form-item label="国别" prop="country">
+            <el-input v-model="formData.country" placeholder="如：德国" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="结算币种" prop="currency">
+            <el-input v-model="formData.currency" placeholder="如：EUR / USD / JPY" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
           <el-form-item label="开启状态" prop="status">
             <el-radio-group v-model="formData.status">
               <el-radio
@@ -128,6 +138,8 @@ const formData = ref({
   telephone: undefined as string | undefined,
   email: undefined as string | undefined,
   fax: undefined as string | undefined,
+  country: undefined as string | undefined,
+  currency: undefined as string | undefined,
   remark: undefined as string | undefined,
   status: undefined as number | undefined,
   sort: undefined as number | undefined,
@@ -197,6 +209,8 @@ const resetForm = () => {
     telephone: undefined,
     email: undefined,
     fax: undefined,
+    country: undefined,
+    currency: undefined,
     remark: undefined,
     status: CommonStatusEnum.ENABLE,
     sort: undefined,

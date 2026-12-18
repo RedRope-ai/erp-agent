@@ -11,6 +11,7 @@ export interface SupplierVO {
   fax: string // 传真
   remark: string // 备注
   status: number // 开启状态
+  supplierType?: number // 供应商类型：10 工厂 / 20 货代 / 30 其他
   sort: number // 排序
   taxNo: string // 纳税人识别号
   taxPercent: number // 税率

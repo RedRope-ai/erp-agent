@@ -5,10 +5,15 @@ import cn.iocoder.yudao.module.erp.controller.admin.stock.vo.warehouse.ErpWareho
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.stock.ErpWarehouseMapper;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
+import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.WAREHOUSE_DROPSHIP_CANNOT_DEFAULT;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.WAREHOUSE_DROPSHIP_EXISTS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,6 +76,54 @@ public class ErpWarehouseServiceImplTest extends BaseMockitoUnitTest {
         warehouseService.createWarehouse(reqVO);
 
         verify(warehouseMapper, never()).selectMaxSort();
+    }
+
+    @Test
+    public void testCreateWarehouse_dropshipForcesNotDefault() {
+        when(warehouseMapper.selectDropshipWarehouse()).thenReturn(null);
+        when(warehouseMapper.insert(any(ErpWarehouseDO.class))).thenAnswer(invocation -> {
+            ErpWarehouseDO warehouse = invocation.getArgument(0);
+            warehouse.setId(101L);
+            return 1;
+        });
+
+        ErpWarehouseSaveReqVO reqVO = new ErpWarehouseSaveReqVO();
+        reqVO.setName("直发仓");
+        reqVO.setSort(99L);
+        reqVO.setDropshipFlag(true);
+        warehouseService.createWarehouse(reqVO);
+
+        ArgumentCaptor<ErpWarehouseDO> captor = ArgumentCaptor.forClass(ErpWarehouseDO.class);
+        verify(warehouseMapper).insert(captor.capture());
+        assertFalse(captor.getValue().getDefaultStatus());
+        assertEquals(Boolean.TRUE, captor.getValue().getDropshipFlag());
+    }
+
+    @Test
+    public void testCreateWarehouse_dropshipDuplicate() {
+        ErpWarehouseDO exist = new ErpWarehouseDO();
+        exist.setId(101L);
+        exist.setDropshipFlag(true);
+        when(warehouseMapper.selectDropshipWarehouse()).thenReturn(exist);
+
+        ErpWarehouseSaveReqVO reqVO = new ErpWarehouseSaveReqVO();
+        reqVO.setName("直发仓2");
+        reqVO.setSort(100L);
+        reqVO.setDropshipFlag(true);
+        assertServiceException(() -> warehouseService.createWarehouse(reqVO), WAREHOUSE_DROPSHIP_EXISTS);
+        verify(warehouseMapper, never()).insert(any(ErpWarehouseDO.class));
+    }
+
+    @Test
+    public void testUpdateWarehouseDefaultStatus_dropshipRejected() {
+        ErpWarehouseDO warehouse = new ErpWarehouseDO();
+        warehouse.setId(101L);
+        warehouse.setDropshipFlag(true);
+        when(warehouseMapper.selectById(101L)).thenReturn(warehouse);
+
+        assertServiceException(() -> warehouseService.updateWarehouseDefaultStatus(101L, true),
+                WAREHOUSE_DROPSHIP_CANNOT_DEFAULT);
+        verify(warehouseMapper, never()).updateById(any(ErpWarehouseDO.class));
     }
 
 }

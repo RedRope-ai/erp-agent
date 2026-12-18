@@ -45,8 +45,15 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
         if (createReqVO.getSort() == null) {
             createReqVO.setSort(getNextSort());
         }
+        validateDropshipUnique(null, createReqVO.getDropshipFlag());
         // 插入
         ErpWarehouseDO warehouse = BeanUtils.toBean(createReqVO, ErpWarehouseDO.class);
+        if (warehouse.getDropshipFlag() == null) {
+            warehouse.setDropshipFlag(false);
+        }
+        if (Boolean.TRUE.equals(warehouse.getDropshipFlag())) {
+            warehouse.setDefaultStatus(false);
+        }
         warehouseMapper.insert(warehouse);
         // 返回
         return warehouse.getId();
@@ -56,8 +63,12 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
     public void updateWarehouse(ErpWarehouseSaveReqVO updateReqVO) {
         // 校验存在
         validateWarehouseExists(updateReqVO.getId());
+        validateDropshipUnique(updateReqVO.getId(), updateReqVO.getDropshipFlag());
         // 更新
         ErpWarehouseDO updateObj = BeanUtils.toBean(updateReqVO, ErpWarehouseDO.class);
+        if (Boolean.TRUE.equals(updateObj.getDropshipFlag())) {
+            updateObj.setDefaultStatus(false);
+        }
         warehouseMapper.updateById(updateObj);
     }
 
@@ -65,13 +76,19 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
     @Transactional(rollbackFor = Exception.class)
     public void updateWarehouseDefaultStatus(Long id, Boolean defaultStatus) {
         // 1. 校验存在
-        validateWarehouseExists(id);
+        ErpWarehouseDO warehouse = warehouseMapper.selectById(id);
+        if (warehouse == null) {
+            throw exception(WAREHOUSE_NOT_EXISTS);
+        }
+        if (Boolean.TRUE.equals(defaultStatus) && Boolean.TRUE.equals(warehouse.getDropshipFlag())) {
+            throw exception(WAREHOUSE_DROPSHIP_CANNOT_DEFAULT);
+        }
 
         // 2.1 如果开启，则需要关闭所有其它的默认
-        if (defaultStatus) {
-            ErpWarehouseDO warehouse = warehouseMapper.selectByDefaultStatus();
-            if (warehouse != null) {
-                warehouseMapper.updateById(new ErpWarehouseDO().setId(warehouse.getId()).setDefaultStatus(false));
+        if (Boolean.TRUE.equals(defaultStatus)) {
+            ErpWarehouseDO currentDefault = warehouseMapper.selectByDefaultStatus();
+            if (currentDefault != null) {
+                warehouseMapper.updateById(new ErpWarehouseDO().setId(currentDefault.getId()).setDefaultStatus(false));
             }
         }
         // 2.2 更新对应的默认状态
@@ -84,6 +101,16 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
         validateWarehouseExists(id);
         // 删除
         warehouseMapper.deleteById(id);
+    }
+
+    private void validateDropshipUnique(Long excludeId, Boolean dropshipFlag) {
+        if (!Boolean.TRUE.equals(dropshipFlag)) {
+            return;
+        }
+        ErpWarehouseDO exist = warehouseMapper.selectDropshipWarehouse();
+        if (exist != null && (excludeId == null || !exist.getId().equals(excludeId))) {
+            throw exception(WAREHOUSE_DROPSHIP_EXISTS);
+        }
     }
 
     private void validateWarehouseExists(Long id) {

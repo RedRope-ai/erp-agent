@@ -37,6 +37,21 @@
           class="!w-240px"
         />
       </el-form-item>
+      <el-form-item label="类型" prop="supplierType">
+        <el-select
+          v-model="queryParams.supplierType"
+          placeholder="请选择类型"
+          clearable
+          class="!w-240px"
+        >
+          <el-option
+            v-for="dict in getIntDictOptions(DICT_TYPE.ERP_SUPPLIER_TYPE)"
+            :key="dict.value"
+            :label="dict.label"
+            :value="dict.value"
+          />
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button @click="handleQuery"><Icon icon="ep:search" class="mr-5px" /> 搜索</el-button>
         <el-button @click="resetQuery"><Icon icon="ep:refresh" class="mr-5px" /> 重置</el-button>
@@ -73,6 +88,11 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
       <el-table-column label="名称" align="center" prop="name" />
+      <el-table-column label="类型" align="center" prop="supplierType" width="90">
+        <template #default="scope">
+          <dict-tag :type="DICT_TYPE.ERP_SUPPLIER_TYPE" :value="scope.row.supplierType" />
+        </template>
+      </el-table-column>
       <el-table-column label="联系人" align="center" prop="contact" />
       <el-table-column label="手机号码" align="center" prop="mobile" />
       <el-table-column label="联系电话" align="center" prop="telephone" />
@@ -145,7 +165,7 @@
 </template>
 
 <script setup lang="ts">
-import { DICT_TYPE } from '@/utils/dict'
+import { DICT_TYPE, getIntDictOptions } from '@/utils/dict'
 import download from '@/utils/download'
 import { SupplierApi, SupplierVO } from '@/api/erp/purchase/supplier'
 import SupplierForm from './SupplierForm.vue'
@@ -165,7 +185,8 @@ const queryParams = reactive({
   pageSize: 10,
   name: undefined,
   mobile: undefined,
-  telephone: undefined
+  telephone: undefined,
+  supplierType: undefined
 })
 const queryFormRef = ref() // 搜索的表单
 const exportLoading = ref(false) // 导出的加载中

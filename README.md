@@ -1,9 +1,11 @@
-# erp-agent
+# 聚源进销存
 
 本项目基于 [ruoyi-vue-pro](https://github.com/YunaiV/ruoyi-vue-pro) 二次开发，在 `master-jdk17` 底座上补齐可演示的进销存 ERP（`yudao-module-erp`）。
 
 上游仓库：<https://github.com/YunaiV/ruoyi-vue-pro>  
 上游分支：`master-jdk17`
+
+系统品牌仍叫 **聚源进销存**，默认租户 **聚源贸易**。演示主路径已切到 **小型外贸中间商直运**：客户询价/下单后找工厂采购，工厂直发给客户或指定港口，货不进自有仓库。库存三量与移动加权仍保留，用于直发仓成对过账后核对净结存为 0，不再以粮油/办公自有仓闭环作为面试主路径。酒店用品场景不做。
 
 ## 已实现功能
 
@@ -33,10 +35,13 @@
 2. `sql/mysql/erp-schema-from-do.sql` — ERP 模块表，已包含库存三量字段
 3. `sql/mysql/erp-phase0-menu-scope.sql` — ERP 菜单与权限
 4. `sql/mysql/erp-p0-branding.sql` — 聚源品牌、隐藏开发者菜单、ERP 业务图标
+5. `sql/mysql/erp-dropship-0-menu.sql` — 停用自有仓作业菜单，启用收付款
+6. `sql/mysql/erp-dropship-0-master.sql` — 直发仓标记、供应商类型、客户国别/币种（可重复执行）
+7. `sql/mysql/erp-dropship-demo.sql` — 外贸直运主数据（直发仓、Mueller、佛山南海厨具厂、竹纤维砧板等）
 
-`sql/mysql/erp-phase1-stock-three-qty.sql` 是阶段 1 的增量脚本，三量字段已并入 `erp-schema-from-do.sql`，**新建库时不要执行**，否则会报字段已存在。
+`sql/mysql/erp-phase1-stock-three-qty.sql` 是阶段 1 的增量脚本，三量字段已并入 `erp-schema-from-do.sql`，**新建库时不要执行**，否则会报字段已存在。外贸字段同样已并入 schema；`erp-dropship-0-master.sql` 用 information_schema 判断列是否存在，空库/已有库都可再跑一遍，并写入供应商类型字典。
 
-已有库升级时只需执行对应阶段的增量 SQL。连接信息见 `yudao-server/src/main/resources/application-local.yaml`。
+已有库升级外贸直运：执行第 5–7 步即可。连接信息见 `yudao-server/src/main/resources/application-local.yaml`。
 
 启动 Redis（默认 `127.0.0.1:6379`）。
 

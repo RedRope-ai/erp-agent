@@ -54,6 +54,11 @@ public class ErpSupplierRespVO {
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;
 
+    @Schema(description = "供应商类型：10 工厂 / 20 货代 / 30 其他", example = "10")
+    @ExcelProperty(value = "供应商类型", converter = DictConvert.class)
+    @DictFormat(cn.iocoder.yudao.module.erp.enums.DictTypeConstants.SUPPLIER_TYPE)
+    private Integer supplierType;
+
     @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @ExcelProperty("排序")
     private Integer sort;

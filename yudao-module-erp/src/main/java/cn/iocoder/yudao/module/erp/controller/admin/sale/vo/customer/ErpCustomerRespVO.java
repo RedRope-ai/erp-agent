@@ -75,6 +75,14 @@ public class ErpCustomerRespVO {
     @ExcelProperty("开户地址")
     private String bankAddress;
 
+    @Schema(description = "国别", example = "德国")
+    @ExcelProperty("国别")
+    private String country;
+
+    @Schema(description = "结算币种", example = "EUR")
+    @ExcelProperty("结算币种")
+    private String currency;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;

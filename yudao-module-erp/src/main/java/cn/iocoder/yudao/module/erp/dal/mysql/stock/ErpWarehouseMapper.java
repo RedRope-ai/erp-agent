@@ -31,6 +31,10 @@ public interface ErpWarehouseMapper extends BaseMapperX<ErpWarehouseDO> {
         return selectOne(ErpWarehouseDO::getDefaultStatus, true);
     }
 
+    default ErpWarehouseDO selectDropshipWarehouse() {
+        return selectOne(ErpWarehouseDO::getDropshipFlag, true);
+    }
+
     default List<ErpWarehouseDO> selectListByStatus(Integer status) {
         return selectList(new LambdaQueryWrapperX<ErpWarehouseDO>()
                 .eq(ErpWarehouseDO::getStatus, status)

@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.validation.InEnum;
 import cn.iocoder.yudao.framework.common.validation.Mobile;
 import cn.iocoder.yudao.framework.common.validation.Telephone;
+import cn.iocoder.yudao.module.erp.enums.purchase.ErpSupplierTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -50,6 +51,11 @@ public class ErpSupplierSaveReqVO {
     @NotNull(message = "开启状态不能为空")
     @InEnum(value = CommonStatusEnum.class)
     private Integer status;
+
+    @Schema(description = "供应商类型：10 工厂 / 20 货代 / 30 其他", example = "10")
+    @NotNull(message = "供应商类型不能为空")
+    @InEnum(value = ErpSupplierTypeEnum.class)
+    private Integer supplierType;
 
     @Schema(description = "排序", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     @NotNull(message = "排序不能为空")

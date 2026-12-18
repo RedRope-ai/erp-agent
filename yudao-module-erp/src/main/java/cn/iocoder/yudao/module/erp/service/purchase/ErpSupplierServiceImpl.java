@@ -17,6 +17,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
+import cn.iocoder.yudao.module.erp.enums.purchase.ErpSupplierTypeEnum;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -58,6 +59,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
     public Long createSupplier(ErpSupplierSaveReqVO createReqVO) {
         if (createReqVO.getSort() == null) {
             createReqVO.setSort(getNextSort());
+        }
+        if (createReqVO.getSupplierType() == null) {
+            createReqVO.setSupplierType(ErpSupplierTypeEnum.FACTORY.getType());
         }
         ErpSupplierDO supplier = BeanUtils.toBean(createReqVO, ErpSupplierDO.class);
         supplierMapper.insert(supplier);
@@ -218,6 +222,9 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
                 // 3.2 状态为空时默认启用
                 if (item.getStatus() == null) {
                     item.setStatus(CommonStatusEnum.ENABLE.getStatus());
+                }
+                if (item.getSupplierType() == null) {
+                    item.setSupplierType(ErpSupplierTypeEnum.FACTORY.getType());
                 }
                 ErpSupplierSaveReqVO saveReqVO = BeanUtils.toBean(item, ErpSupplierSaveReqVO.class);
                 saveReqVO.setName(name);

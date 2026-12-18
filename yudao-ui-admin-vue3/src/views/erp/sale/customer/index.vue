@@ -72,7 +72,9 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
-      <el-table-column label="名称" align="center" prop="name" />
+      <el-table-column label="名称" align="center" prop="name" min-width="160" />
+      <el-table-column label="国别" align="center" prop="country" width="90" />
+      <el-table-column label="币种" align="center" prop="currency" width="80" />
       <el-table-column label="联系人" align="center" prop="contact" />
       <el-table-column label="手机号码" align="center" prop="mobile" />
       <el-table-column label="联系电话" align="center" prop="telephone" />

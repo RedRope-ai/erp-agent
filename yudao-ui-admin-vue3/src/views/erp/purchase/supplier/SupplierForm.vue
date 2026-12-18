@@ -14,6 +14,19 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
+          <el-form-item label="类型" prop="supplierType">
+            <el-radio-group v-model="formData.supplierType">
+              <el-radio
+                v-for="dict in getIntDictOptions(DICT_TYPE.ERP_SUPPLIER_TYPE)"
+                :key="dict.value"
+                :value="dict.value"
+              >
+                {{ dict.label }}
+              </el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
           <el-form-item label="联系人" prop="contact">
             <el-input v-model="formData.contact" placeholder="请输入联系人" />
           </el-form-item>
@@ -180,6 +193,7 @@ const formData = ref({
   fax: undefined as string | undefined,
   remark: undefined as string | undefined,
   status: undefined as number | undefined,
+  supplierType: 10 as number | undefined,
   sort: undefined as number | undefined,
   taxNo: undefined as string | undefined,
   taxPercent: undefined as number | undefined,
@@ -191,6 +205,7 @@ const formData = ref({
 const productList = ref<ProductVO[]>([])
 const formRules = reactive({
   name: [{ required: true, message: '名称不能为空', trigger: 'blur' }],
+  supplierType: [{ required: true, message: '供应商类型不能为空', trigger: 'change' }],
   status: [{ required: true, message: '开启状态不能为空', trigger: 'blur' }],
   sort: [{ required: true, message: '排序不能为空', trigger: 'blur' }]
 })
@@ -277,6 +292,7 @@ const resetForm = () => {
     fax: undefined,
     remark: undefined,
     status: CommonStatusEnum.ENABLE,
+    supplierType: 10,
     sort: undefined,
     taxNo: undefined,
     taxPercent: undefined,

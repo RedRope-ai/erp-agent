@@ -60,6 +60,10 @@ public class ErpSupplierImportExcelVO {
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;
 
+    @ExcelProperty(value = "供应商类型", converter = DictConvert.class)
+    @DictFormat(cn.iocoder.yudao.module.erp.enums.DictTypeConstants.SUPPLIER_TYPE)
+    private Integer supplierType;
+
     @ExcelProperty("备注")
     private String remark;
 

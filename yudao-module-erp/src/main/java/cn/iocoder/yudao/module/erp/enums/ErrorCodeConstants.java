@@ -108,6 +108,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     // ========== ERP 仓库 1-030-400-000 ==========
     ErrorCode WAREHOUSE_NOT_EXISTS = new ErrorCode(1_030_400_000, "仓库不存在");
     ErrorCode WAREHOUSE_NOT_ENABLE = new ErrorCode(1_030_400_001, "仓库({})未启用");
+    ErrorCode WAREHOUSE_DROPSHIP_EXISTS = new ErrorCode(1_030_400_002, "租户下已存在直发仓，不能再新增");
+    ErrorCode WAREHOUSE_DROPSHIP_CANNOT_DEFAULT = new ErrorCode(1_030_400_003, "直发仓不能设为默认仓库");
 
     // ========== ERP 其它入库单 1-030-401-000 ==========
     ErrorCode STOCK_IN_NOT_EXISTS = new ErrorCode(1_030_401_000, "其它入库单不存在");

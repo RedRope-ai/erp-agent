@@ -70,7 +70,12 @@
   <!-- 列表 -->
   <ContentWrap>
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
-      <el-table-column label="仓库名称" align="center" prop="name" />
+      <el-table-column label="仓库名称" align="center" prop="name" min-width="140">
+        <template #default="{ row }">
+          <span>{{ row.name }}</span>
+          <el-tag v-if="row.dropshipFlag" class="ml-6px" type="warning" size="small">直发</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="仓库地址" align="center" prop="address" />
       <el-table-column
         label="仓储费"
@@ -100,6 +105,7 @@
             v-model="scope.row.defaultStatus"
             :active-value="true"
             :inactive-value="false"
+            :disabled="!!scope.row.dropshipFlag"
             @change="handleDefaultStatusChange(scope.row)"
           />
         </template>

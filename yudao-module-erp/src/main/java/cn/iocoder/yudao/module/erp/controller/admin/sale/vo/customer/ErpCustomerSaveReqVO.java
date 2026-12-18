@@ -58,4 +58,10 @@ public class ErpCustomerSaveReqVO {
     @Schema(description = "开户地址", example = "兴业银行浦东支行")
     private String bankAddress;
 
+    @Schema(description = "国别", example = "德国")
+    private String country;
+
+    @Schema(description = "结算币种", example = "EUR")
+    private String currency;
+
 }

@@ -66,5 +66,9 @@ public class ErpWarehouseDO extends BaseDO {
      * 是否默认
      */
     private Boolean defaultStatus;
+    /**
+     * 是否直发仓。租户下仅允许一个；不参与普通销售默认仓。
+     */
+    private Boolean dropshipFlag;
 
 }

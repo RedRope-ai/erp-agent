@@ -44,4 +44,7 @@ public class ErpWarehouseSaveReqVO {
     @InEnum(CommonStatusEnum.class)
     private Integer status;
 
+    @Schema(description = "是否直发仓", example = "false")
+    private Boolean dropshipFlag;
+
 }
