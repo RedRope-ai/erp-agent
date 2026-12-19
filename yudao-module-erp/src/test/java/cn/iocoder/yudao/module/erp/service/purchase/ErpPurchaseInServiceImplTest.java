@@ -1,7 +1,6 @@
 package cn.iocoder.yudao.module.erp.service.purchase;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
-import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
@@ -28,10 +27,8 @@ import org.mockito.Mock;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
-import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.BATCH_NO_REQUIRED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_ALLOCATE_FAIL_ZERO_COUNT;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_PROCESS_FAIL_ALREADY_SOLD;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.PURCHASE_IN_PROCESS_FAIL_REASON_REQUIRED;
@@ -106,21 +103,14 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
     }
 
     @Test
-    public void testUpdatePurchaseInStatus_approveBatchRequired() {
-        when(purchaseInMapper.selectById(1L)).thenReturn(new ErpPurchaseInDO().setId(1L)
-                .setStatus(ErpAuditStatus.PROCESS.getStatus()).setOrderId(9L).setNo("CGRK001")
-                .setPaymentPrice(BigDecimal.ZERO));
-        when(purchaseInMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any())).thenReturn(1);
-        when(purchaseInItemMapper.selectListByInId(1L)).thenReturn(List.of(
-                new ErpPurchaseInItemDO().setId(11L).setInId(1L).setProductId(100L)
-                        .setWarehouseId(2L).setCount(new BigDecimal("3"))));
-        when(purchaseOrderService.getPurchaseOrderItemListByOrderId(9L)).thenReturn(Collections.emptyList());
-        when(productService.getProductVOMap(any())).thenReturn(Map.of(100L,
-                new ErpProductRespVO().setId(100L).setName("农夫山泉").setBatchEnabled(true)));
+    public void testUpdatePurchaseInStatus_approveSkipsBatchWhenBlank() {
+        mockPurchaseInStatusChange(ErpAuditStatus.PROCESS.getStatus());
 
-        assertServiceException(() -> purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
-                BATCH_NO_REQUIRED, "农夫山泉");
+        purchaseInService.updatePurchaseInStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).receiveFromInTransit(100L, 2L, new BigDecimal("3"), new BigDecimal("8.000000"));
         verify(stockBatchService, never()).increaseOnInbound(any(), any(), any(), any());
+        verify(serialNumberService, never()).inbound(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -216,7 +206,6 @@ public class ErpPurchaseInServiceImplTest extends BaseMockitoUnitTest {
                 .thenReturn(Collections.emptyMap());
         when(purchaseOrderService.getPurchaseOrderItemListByOrderId(9L))
                 .thenReturn(Collections.emptyList());
-        when(productService.getProductVOMap(any())).thenReturn(Collections.emptyMap());
         lenient().when(stockService.getStock(any(), any())).thenReturn(
                 new ErpStockDO().setCount(new BigDecimal("10")).setReservedCount(BigDecimal.ZERO));
         lenient().when(purchaseReturnMapper.selectListByOrderIdAndStatus(eq(9L), any()))

@@ -128,6 +128,8 @@ public class ErpSaleOutServiceImplTest extends BaseMockitoUnitTest {
         assertEquals(new BigDecimal("5"), captor.getValue().getCostPrice());
         assertEquals(new BigDecimal("15.000000"), captor.getValue().getCostAmount());
         verify(saleOrderService).updateSaleOrderOutCount(eq(9L), any());
+        verify(stockBatchService, never()).decreaseOnOutbound(any(), any(), any(), any());
+        verify(serialNumberService, never()).outbound(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

@@ -257,13 +257,20 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
             BigDecimal count = approve ? saleOutItem.getCount().negate() : saleOutItem.getCount();
             List<ErpStockBatchAllocation> allocations;
             if (approve) {
-                allocations = stockBatchService.decreaseOnOutbound(saleOutItem.getProductId(),
-                        saleOutItem.getWarehouseId(), saleOutItem.getCount(), saleOutItem.getBatchNo());
+                // 直运主路径：销售出库不强制批次/序列号。空批号不走 FIFO，避免老批次结存把直运出库卡住。
+                if (StrUtil.isNotBlank(saleOutItem.getBatchNo())) {
+                    allocations = stockBatchService.decreaseOnOutbound(saleOutItem.getProductId(),
+                            saleOutItem.getWarehouseId(), saleOutItem.getCount(), saleOutItem.getBatchNo());
+                } else {
+                    allocations = Collections.emptyList();
+                }
                 saleOutItemMapper.updateById(new ErpSaleOutItemDO().setId(saleOutItem.getId())
                         .setBatchAllocations(ErpStockBatchAllocation.toJson(allocations)));
-                serialNumberService.outbound(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
-                        saleOutItem.getSerialNos(), saleOutItem.getCount(),
-                        bizType, saleOutItem.getOutId(), saleOutItem.getId());
+                if (StrUtil.isNotBlank(saleOutItem.getSerialNos())) {
+                    serialNumberService.outbound(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),
+                            saleOutItem.getSerialNos(), saleOutItem.getCount(),
+                            bizType, saleOutItem.getOutId(), saleOutItem.getId());
+                }
             } else {
                 allocations = ErpStockBatchAllocation.parse(saleOutItem.getBatchAllocations());
                 stockBatchService.rollback(saleOutItem.getProductId(), saleOutItem.getWarehouseId(),

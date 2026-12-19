@@ -6,7 +6,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.number.MoneyUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
@@ -274,26 +273,26 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                 ErpPurchaseOrderItemDO::getId);
         Integer bizType = approve ? ErpStockRecordBizTypeEnum.PURCHASE_IN.getType()
                 : ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType();
-        Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
-                convertSet(purchaseInItems, ErpPurchaseInItemDO::getProductId));
         purchaseInItems.forEach(purchaseInItem -> {
             ErpPurchaseOrderItemDO orderItem = orderItemMap.get(purchaseInItem.getOrderItemId());
             boolean fromInTransit = orderItem == null || orderItem.getWarehouseId() != null;
             BigDecimal count = approve ? purchaseInItem.getCount() : purchaseInItem.getCount().negate();
             List<ErpStockBatchAllocation> allocations;
             if (approve) {
-                ErpProductRespVO product = productMap.get(purchaseInItem.getProductId());
-                if (product != null && Boolean.TRUE.equals(product.getBatchEnabled())
-                        && StrUtil.isBlank(purchaseInItem.getBatchNo())) {
-                    throw exception(BATCH_NO_REQUIRED, product.getName());
+                // 直运主路径：采购入库不强制批次/序列号，空批号不记账、不拦截；不改产品档案开关。
+                if (StrUtil.isNotBlank(purchaseInItem.getBatchNo())) {
+                    allocations = stockBatchService.increaseOnInbound(purchaseInItem.getProductId(),
+                            purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), purchaseInItem.getBatchNo());
+                } else {
+                    allocations = Collections.emptyList();
                 }
-                allocations = stockBatchService.increaseOnInbound(purchaseInItem.getProductId(),
-                        purchaseInItem.getWarehouseId(), purchaseInItem.getCount(), purchaseInItem.getBatchNo());
                 purchaseInItemMapper.updateById(new ErpPurchaseInItemDO().setId(purchaseInItem.getId())
                         .setBatchAllocations(ErpStockBatchAllocation.toJson(allocations)));
-                serialNumberService.inbound(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
-                        purchaseInItem.getBatchNo(), purchaseInItem.getSerialNos(), purchaseInItem.getCount(),
-                        bizType, purchaseInItem.getInId(), purchaseInItem.getId());
+                if (StrUtil.isNotBlank(purchaseInItem.getSerialNos())) {
+                    serialNumberService.inbound(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
+                            purchaseInItem.getBatchNo(), purchaseInItem.getSerialNos(), purchaseInItem.getCount(),
+                            bizType, purchaseInItem.getInId(), purchaseInItem.getId());
+                }
             } else {
                 allocations = ErpStockBatchAllocation.parse(purchaseInItem.getBatchAllocations());
                 stockBatchService.rollback(purchaseInItem.getProductId(), purchaseInItem.getWarehouseId(),
