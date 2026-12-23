@@ -21,6 +21,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpCostAllocateTypeEnum;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
@@ -176,6 +177,9 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (purchaseIn.getDiscountPercent() == null) {
             purchaseIn.setDiscountPercent(BigDecimal.ZERO);
         }
+        if (purchaseIn.getOtherPrice() == null) {
+            purchaseIn.setOtherPrice(BigDecimal.ZERO);
+        }
         purchaseIn.setDiscountPrice(MoneyUtils.priceMultiplyPercent(purchaseIn.getTotalPrice(), purchaseIn.getDiscountPercent()));
         purchaseIn.setTotalPrice(purchaseIn.getTotalPrice().subtract(purchaseIn.getDiscountPrice()).add(purchaseIn.getOtherPrice()));
     }
@@ -275,7 +279,8 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
                 : ErpStockRecordBizTypeEnum.PURCHASE_IN_CANCEL.getType();
         purchaseInItems.forEach(purchaseInItem -> {
             ErpPurchaseOrderItemDO orderItem = orderItemMap.get(purchaseInItem.getOrderItemId());
-            boolean fromInTransit = orderItem == null || orderItem.getWarehouseId() != null;
+            boolean fromInTransit = !ErpBusinessModeEnum.isDropship(purchaseIn.getBusinessMode())
+                    && (orderItem == null || orderItem.getWarehouseId() != null);
             BigDecimal count = approve ? purchaseInItem.getCount() : purchaseInItem.getCount().negate();
             List<ErpStockBatchAllocation> allocations;
             if (approve) {

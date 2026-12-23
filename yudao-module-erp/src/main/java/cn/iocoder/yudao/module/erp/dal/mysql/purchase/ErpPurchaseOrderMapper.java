@@ -72,4 +72,8 @@ public interface ErpPurchaseOrderMapper extends BaseMapperX<ErpPurchaseOrderDO> 
         return selectOne(ErpPurchaseOrderDO::getNo, no);
     }
 
+    default java.util.List<ErpPurchaseOrderDO> selectListBySaleOrderId(Long saleOrderId) {
+        return selectList(ErpPurchaseOrderDO::getSaleOrderId, saleOrderId);
+    }
+
 }

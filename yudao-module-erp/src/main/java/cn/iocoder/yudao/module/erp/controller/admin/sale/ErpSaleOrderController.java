@@ -9,17 +9,24 @@ import cn.iocoder.yudao.framework.common.util.collection.MapUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.product.vo.product.ErpProductRespVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.milestone.ErpOrderMilestoneRespVO;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.milestone.ErpOrderMilestoneSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.common.vo.ErpImportRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderItemImportExcelVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpOrderMilestoneDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.service.common.ErpProductItemImportService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpDropshipPostService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpOrderMilestoneService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -38,6 +45,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +76,12 @@ public class ErpSaleOrderController {
 
     @Resource
     private ErpProductItemImportService itemImportService;
+    @Resource
+    private ErpDropshipPostService dropshipPostService;
+    @Resource
+    private ErpOrderMilestoneService milestoneService;
+    @Resource
+    private ErpSaleOutMapper saleOutMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建销售订单")
@@ -89,6 +104,53 @@ public class ErpSaleOrderController {
     public CommonResult<Boolean> updateSaleOrderStatus(@RequestParam("id") Long id,
                                                       @RequestParam("status") Integer status) {
         saleOrderService.updateSaleOrderStatus(id, status);
+        return success(true);
+    }
+
+    @PostMapping("/create-purchase-orders")
+    @Operation(summary = "直运销售订单生成工厂直发采购订单")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update')")
+    public CommonResult<List<Long>> createPurchaseOrders(@RequestParam("id") Long id) {
+        return success(saleOrderService.createPurchaseOrders(id));
+    }
+
+    @PostMapping("/dropship-post")
+    @Operation(summary = "直发过账")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update-status')")
+    public CommonResult<Boolean> dropshipPost(@RequestParam("id") Long id) {
+        dropshipPostService.post(id);
+        return success(true);
+    }
+
+    @PostMapping("/dropship-unpost")
+    @Operation(summary = "撤销直发过账")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update-status')")
+    public CommonResult<Boolean> dropshipUnpost(@RequestParam("id") Long id) {
+        dropshipPostService.unpost(id);
+        return success(true);
+    }
+
+    @GetMapping("/milestone/list")
+    @Operation(summary = "获得跟单节点列表")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:query')")
+    public CommonResult<List<ErpOrderMilestoneRespVO>> getMilestoneList(@RequestParam("saleOrderId") Long saleOrderId) {
+        return success(BeanUtils.toBean(milestoneService.getMilestoneList(saleOrderId), ErpOrderMilestoneRespVO.class,
+                this::fillMilestoneOverdue));
+    }
+
+    @PutMapping("/milestone/update")
+    @Operation(summary = "更新跟单节点")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update')")
+    public CommonResult<Boolean> updateMilestone(@Valid @RequestBody ErpOrderMilestoneSaveReqVO updateReqVO) {
+        milestoneService.updateMilestone(updateReqVO);
+        return success(true);
+    }
+
+    @PutMapping("/milestone/batch-update")
+    @Operation(summary = "批量更新跟单节点")
+    @PreAuthorize("@ss.hasPermission('erp:sale-order:update')")
+    public CommonResult<Boolean> updateMilestoneBatch(@Valid @RequestBody ErpOrderMilestoneSaveReqVO.Batch batch) {
+        milestoneService.updateMilestoneBatch(batch.getItems());
         return success(true);
     }
 
@@ -130,14 +192,17 @@ public class ErpSaleOrderController {
         List<ErpSaleOrderItemDO> saleOrderItemList = saleOrderService.getSaleOrderItemListByOrderId(id);
         Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
                 convertSet(saleOrderItemList, ErpSaleOrderItemDO::getProductId));
-        return success(BeanUtils.toBean(saleOrder, ErpSaleOrderRespVO.class, saleOrderVO ->
-                saleOrderVO.setItems(BeanUtils.toBean(saleOrderItemList, ErpSaleOrderRespVO.Item.class, item -> {
+        return success(BeanUtils.toBean(saleOrder, ErpSaleOrderRespVO.class, saleOrderVO -> {
+            fillSaleOrderFinance(saleOrderVO);
+            fillSaleOrderMilestone(saleOrderVO, milestoneService.getMilestoneList(id));
+            saleOrderVO.setItems(BeanUtils.toBean(saleOrderItemList, ErpSaleOrderRespVO.Item.class, item -> {
                     BigDecimal stockCount = stockService.getStockCount(item.getProductId());
                     item.setStockCount(stockCount != null ? stockCount : BigDecimal.ZERO);
                     MapUtils.findAndThen(productMap, item.getProductId(), product -> item.setProductName(product.getName())
                             .setProductBarCode(product.getBarCode()).setProductUnitName(product.getUnitName())
                             .setBatchEnabled(product.getBatchEnabled()).setSerialEnabled(product.getSerialEnabled()));
-                }))));
+                }));
+        }));
     }
 
     @GetMapping("/page")
@@ -205,6 +270,9 @@ public class ErpSaleOrderController {
         // 1.4 管理员信息
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(pageResult.getList(), saleOrder -> Long.parseLong(saleOrder.getCreator())));
+        Map<Long, List<ErpOrderMilestoneDO>> milestoneMap = convertMultiMap(
+                milestoneService.getMilestoneList(convertSet(pageResult.getList(), ErpSaleOrderDO::getId)),
+                ErpOrderMilestoneDO::getSaleOrderId);
         // 2. 开始拼接
         return BeanUtils.toBean(pageResult, ErpSaleOrderRespVO.class, saleOrder -> {
             saleOrder.setItems(BeanUtils.toBean(saleOrderItemMap.get(saleOrder.getId()), ErpSaleOrderRespVO.Item.class,
@@ -214,7 +282,56 @@ public class ErpSaleOrderController {
             saleOrder.setProductNames(CollUtil.join(saleOrder.getItems(), "，", ErpSaleOrderRespVO.Item::getProductName));
             MapUtils.findAndThen(customerMap, saleOrder.getCustomerId(), supplier -> saleOrder.setCustomerName(supplier.getName()));
             MapUtils.findAndThen(userMap, Long.parseLong(saleOrder.getCreator()), user -> saleOrder.setCreatorName(user.getNickname()));
+            fillSaleOrderFinance(saleOrder);
+            fillSaleOrderMilestone(saleOrder, milestoneMap.get(saleOrder.getId()));
         });
+    }
+
+    private void fillSaleOrderFinance(ErpSaleOrderRespVO saleOrder) {
+        BigDecimal orderReceipt = saleOrder.getReceiptPrice() != null ? saleOrder.getReceiptPrice() : BigDecimal.ZERO;
+        BigDecimal outReceipt = BigDecimal.ZERO;
+        List<ErpSaleOutDO> outs = saleOutMapper.selectListByOrderId(saleOrder.getId());
+        if (CollUtil.isNotEmpty(outs)) {
+            for (ErpSaleOutDO out : outs) {
+                if (out.getReceiptPrice() != null) {
+                    outReceipt = outReceipt.add(out.getReceiptPrice());
+                }
+            }
+        }
+        saleOrder.setOutReceiptPrice(outReceipt);
+        saleOrder.setTotalReceiptPrice(orderReceipt.add(outReceipt));
+        BigDecimal total = saleOrder.getTotalPrice() != null ? saleOrder.getTotalPrice() : BigDecimal.ZERO;
+        saleOrder.setUnpaidPrice(total.subtract(saleOrder.getTotalReceiptPrice()));
+        boolean overdue = false;
+        LocalDate today = LocalDate.now();
+        if (saleOrder.getUnpaidPrice().compareTo(BigDecimal.ZERO) > 0) {
+            LocalDateTime due = saleOrder.getBalanceDueDate() != null
+                    ? saleOrder.getBalanceDueDate() : saleOrder.getDepositDueDate();
+            overdue = due != null && due.toLocalDate().isBefore(today);
+        }
+        saleOrder.setOverdue(overdue);
+    }
+
+    private void fillSaleOrderMilestone(ErpSaleOrderRespVO saleOrder, List<ErpOrderMilestoneDO> milestones) {
+        if (CollUtil.isEmpty(milestones)) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        ErpOrderMilestoneDO current = milestones.stream()
+                .filter(m -> m.getActualTime() == null)
+                .findFirst()
+                .orElse(null);
+        if (current == null) {
+            return;
+        }
+        saleOrder.setCurrentNodeCode(current.getNodeCode());
+        saleOrder.setCurrentNodeOverdue(current.getPlanTime() != null
+                && current.getPlanTime().toLocalDate().isBefore(today));
+    }
+
+    private void fillMilestoneOverdue(ErpOrderMilestoneRespVO vo) {
+        vo.setOverdue(vo.getActualTime() == null && vo.getPlanTime() != null
+                && vo.getPlanTime().toLocalDate().isBefore(LocalDate.now()));
     }
 
 }

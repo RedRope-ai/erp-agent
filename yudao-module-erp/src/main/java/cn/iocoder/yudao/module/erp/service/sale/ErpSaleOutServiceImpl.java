@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleReturnMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
@@ -179,6 +180,9 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (saleOut.getDiscountPercent() == null) {
             saleOut.setDiscountPercent(BigDecimal.ZERO);
         }
+        if (saleOut.getOtherPrice() == null) {
+            saleOut.setOtherPrice(BigDecimal.ZERO);
+        }
         saleOut.setDiscountPrice(MoneyUtils.priceMultiplyPercent(saleOut.getTotalPrice(), saleOut.getDiscountPercent()));
         saleOut.setTotalPrice(saleOut.getTotalPrice().subtract(saleOut.getDiscountPrice()).add(saleOut.getOtherPrice()));
     }
@@ -253,7 +257,8 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
                 : ErpStockRecordBizTypeEnum.SALE_OUT_CANCEL.getType();
         saleOutItems.forEach(saleOutItem -> {
             ErpSaleOrderItemDO orderItem = orderItemMap.get(saleOutItem.getOrderItemId());
-            boolean fromReserved = orderItem == null || orderItem.getWarehouseId() != null;
+            boolean fromReserved = !ErpBusinessModeEnum.isDropship(saleOut.getBusinessMode())
+                    && (orderItem == null || orderItem.getWarehouseId() != null);
             BigDecimal count = approve ? saleOutItem.getCount().negate() : saleOutItem.getCount();
             List<ErpStockBatchAllocation> allocations;
             if (approve) {

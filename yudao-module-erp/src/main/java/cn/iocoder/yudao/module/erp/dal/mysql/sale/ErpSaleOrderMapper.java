@@ -29,6 +29,7 @@ public interface ErpSaleOrderMapper extends BaseMapperX<ErpSaleOrderDO> {
                 .eqIfPresent(ErpSaleOrderDO::getStatus, reqVO.getStatus())
                 .likeIfPresent(ErpSaleOrderDO::getRemark, reqVO.getRemark())
                 .eqIfPresent(ErpSaleOrderDO::getCreator, reqVO.getCreator())
+                .eqIfPresent(ErpSaleOrderDO::getBusinessMode, reqVO.getBusinessMode())
                 .orderByDesc(ErpSaleOrderDO::getId);
         // 入库状态。为什么需要 t. 的原因，是因为联表查询时，需要指定表名，不然会报 out_count 错误
         if (Objects.equals(reqVO.getOutStatus(), ErpSaleOrderPageReqVO.OUT_STATUS_NONE)) {
@@ -55,6 +56,10 @@ public interface ErpSaleOrderMapper extends BaseMapperX<ErpSaleOrderDO> {
         if (Boolean.TRUE.equals(reqVO.getReturnEnable())) {
             query.eq(ErpSaleOrderDO::getStatus, ErpAuditStatus.APPROVE.getStatus())
                     .apply("t.return_count < t.out_count");
+        }
+        if (Boolean.TRUE.equals(reqVO.getReceiptEnable())) {
+            query.eq(ErpSaleOrderDO::getStatus, ErpAuditStatus.APPROVE.getStatus())
+                    .apply("IFNULL(t.receipt_price, 0) < t.total_price");
         }
         if (reqVO.getProductId() != null) {
             query.leftJoin(ErpSaleOrderItemDO.class, ErpSaleOrderItemDO::getOrderId, ErpSaleOrderDO::getId)

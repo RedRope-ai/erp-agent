@@ -128,5 +128,11 @@ public class ErpSaleOutDO extends BaseDO {
      * 反审原因
      */
     private String auditReason;
+    /**
+     * 业务模式
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum}
+     */
+    private Integer businessMode;
 
 }

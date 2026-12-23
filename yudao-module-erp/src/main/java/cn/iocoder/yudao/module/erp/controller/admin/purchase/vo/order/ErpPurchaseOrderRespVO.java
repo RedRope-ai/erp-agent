@@ -63,6 +63,17 @@ public class ErpPurchaseOrderRespVO {
     @Schema(description = "定金金额，单位：元", requiredMode = Schema.RequiredMode.REQUIRED, example = "7127")
     private BigDecimal depositPrice;
 
+    @Schema(description = "业务模式")
+    private Integer businessMode;
+    @Schema(description = "来源销售订单")
+    private Long saleOrderId;
+    @Schema(description = "工厂直发")
+    private Boolean factoryDirect;
+    @Schema(description = "直运分录锁定")
+    private Boolean dropshipLocked;
+    @Schema(description = "已审付款")
+    private BigDecimal paymentPrice;
+
     @Schema(description = "附件地址", example = "https://www.iocoder.cn")
     @ExcelProperty("附件地址")
     private String fileUrl;
@@ -108,6 +119,9 @@ public class ErpPurchaseOrderRespVO {
 
         @Schema(description = "仓库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         private Long warehouseId;
+
+        @Schema(description = "来源销售订单行")
+        private Long saleOrderItemId;
 
         @Schema(description = "产品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         private Long productId;

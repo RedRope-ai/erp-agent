@@ -39,8 +39,17 @@ public class ErpSaleOrderItemDO extends BaseDO {
      * 仓库编号
      *
      * 关联 {@link cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO#getId()}
+     * 直运订单行必须为空，直发仓只写在出库行。
      */
     private Long warehouseId;
+    /**
+     * 直运行指定工厂
+     */
+    private Long supplierId;
+    /**
+     * 来源报价行
+     */
+    private Long quotationItemId;
     /**
      * 产品编号
      *
@@ -58,6 +67,10 @@ public class ErpSaleOrderItemDO extends BaseDO {
      * 产品单位单价，单位：元
      */
     private BigDecimal productPrice;
+    /**
+     * 外币成交价
+     */
+    private BigDecimal foreignPrice;
     /**
      * 数量
      */

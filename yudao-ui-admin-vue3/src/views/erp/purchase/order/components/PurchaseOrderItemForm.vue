@@ -30,7 +30,7 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="仓库名称" min-width="125">
+      <el-table-column label="仓库名称" min-width="125" v-if="!factoryDirect">
         <template #default="{ row, $index }">
           <el-form-item
             :prop="`${$index}.warehouseId`"
@@ -54,7 +54,7 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="库存" min-width="100">
+      <el-table-column label="库存" min-width="100" v-if="!factoryDirect">
         <template #default="{ row }">
           <el-form-item class="mb-0px!">
             <el-input disabled v-model="row.stockCount" :formatter="erpCountInputFormatter" />
@@ -120,6 +120,7 @@
               controls-position="right"
               :min="0.001"
               :precision="3"
+              :disabled="dropshipLocked"
               class="!w-100%"
             />
           </el-form-item>
@@ -191,13 +192,13 @@
       </el-table-column>
       <el-table-column align="center" fixed="right" label="操作" width="60">
         <template #default="{ $index }">
-          <el-button @click="handleDelete($index)" link>—</el-button>
+          <el-button @click="handleDelete($index)" link v-if="!dropshipLocked">—</el-button>
         </template>
       </el-table-column>
     </el-table>
   </el-form>
   <el-row justify="center" class="mt-3" v-if="!disabled">
-    <el-button @click="handleAdd" round>+ 添加采购产品</el-button>
+    <el-button @click="handleAdd" round v-if="!dropshipLocked">+ 添加采购产品</el-button>
     <el-button @click="emit('import')" round v-hasPermi="['erp:purchase-order:create']">
       <Icon icon="ep:upload" class="mr-5px" /> 导入明细
     </el-button>
@@ -218,15 +219,17 @@ const props = defineProps<{
   items: any[]
   disabled?: boolean
   supplierId?: number
+  factoryDirect?: boolean
+  dropshipLocked?: boolean
 }>()
 const formLoading = ref(false) // 表单的加载中
 const formData = ref<any[]>([])
-const formRules = reactive({
+const formRules = computed(() => ({
   productId: [{ required: true, message: '产品不能为空', trigger: 'blur' }],
-  warehouseId: [{ required: true, message: '仓库不能为空', trigger: 'blur' }],
+  warehouseId: props.factoryDirect ? [] : [{ required: true, message: '仓库不能为空', trigger: 'blur' }],
   productPrice: [{ required: true, message: '产品单价不能为空', trigger: 'blur' }],
   count: [{ required: true, message: '产品数量不能为空', trigger: 'blur' }]
-})
+}))
 const formRef = ref() // 表单 Ref
 const productList = ref<ProductVO[]>([]) // 产品列表
 const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
@@ -237,8 +240,11 @@ watch(
   () => props.items,
   async (val) => {
     val.forEach((item) => {
-      if (item.warehouseId == null) {
+      if (!props.factoryDirect && item.warehouseId == null) {
         item.warehouseId = defaultWarehouse.value?.id
+      }
+      if (props.factoryDirect) {
+        item.warehouseId = undefined
       }
     })
     formData.value = val
@@ -293,7 +299,7 @@ const handleAdd = () => {
   const row = {
     id: undefined,
     productId: undefined,
-    warehouseId: defaultWarehouse.value?.id,
+    warehouseId: props.factoryDirect ? undefined : defaultWarehouse.value?.id,
     productUnitId: undefined, // 产品单位编号
     productUnitName: undefined, // 产品单位
     productBarCode: undefined, // 产品条码
@@ -366,8 +372,11 @@ onMounted(async () => {
   warehouseList.value = await WarehouseApi.getWarehouseSimpleList()
   defaultWarehouse.value = warehouseList.value.find((item) => item.defaultStatus)
   formData.value.forEach((item) => {
-    if (item.warehouseId == null) {
+    if (!props.factoryDirect && item.warehouseId == null) {
       item.warehouseId = defaultWarehouse.value?.id
+    }
+    if (props.factoryDirect) {
+      item.warehouseId = undefined
     }
   })
   // 默认添加一个

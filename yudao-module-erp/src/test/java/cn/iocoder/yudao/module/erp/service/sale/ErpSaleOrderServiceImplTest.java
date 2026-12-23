@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.sale;
 
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
+import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
@@ -9,6 +10,8 @@ import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum;
+import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockPeriodCloseService;
@@ -19,11 +22,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.DROPSHIP_SALE_ACCOUNT_REQUIRED;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ACCOUNT_REQUIRED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_NO_REMAIN;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED;
@@ -52,11 +58,38 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     @Mock
     private ErpProductService productService;
     @Mock
+    private ErpCustomerService customerService;
+    @Mock
     private ErpStockService stockService;
     @Mock
     private ErpStockPeriodCloseService periodCloseService;
     @Mock
     private ErpBizNoDuplicateService bizNoDuplicateService;
+    @Mock
+    private ErpOrderMilestoneService milestoneService;
+    @Mock
+    private ErpAccountService accountService;
+
+    @Test
+    public void testCreateSaleOrder_dropshipAccountRequired() {
+        ErpSaleOrderSaveReqVO reqVO = new ErpSaleOrderSaveReqVO();
+        reqVO.setCustomerId(1L);
+        reqVO.setOrderTime(LocalDateTime.now());
+        reqVO.setBusinessMode(ErpBusinessModeEnum.DROPSHIP.getMode());
+        ErpSaleOrderSaveReqVO.Item item = new ErpSaleOrderSaveReqVO.Item();
+        item.setProductId(100L);
+        item.setProductUnitId(1L);
+        item.setProductPrice(BigDecimal.TEN);
+        item.setCount(BigDecimal.ONE);
+        item.setSupplierId(5L);
+        reqVO.setItems(List.of(item));
+        when(productService.validProductList(any())).thenReturn(List.of(
+                new ErpProductDO().setId(100L).setUnitId(1L)));
+
+        assertServiceException(() -> saleOrderService.createSaleOrder(reqVO), SALE_ORDER_ACCOUNT_REQUIRED);
+        verify(accountService, never()).validateAccount(any());
+        verify(saleOrderMapper, never()).insert(any(ErpSaleOrderDO.class));
+    }
 
     @Test
     public void testUpdateSaleOrderOutCount_sameValueDifferentScale() {
@@ -223,6 +256,68 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         assertServiceException(() -> saleOrderService.updateSaleOrderOutCount(1L,
                 Map.of(10L, new BigDecimal("4"))), SALE_ORDER_ITEM_OUT_FAIL_PRODUCT_EXCEED, "商品", new BigDecimal("3"));
         verify(saleOrderItemMapper, never()).updateById(any(ErpSaleOrderItemDO.class));
+    }
+
+    @Test
+    public void testUpdateSaleOrderStatus_dropshipSkipReserve() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus())
+                .setBusinessMode(ErpBusinessModeEnum.DROPSHIP.getMode())
+                .setAccountId(7L)
+                .setOrderTime(LocalDateTime.now())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(saleOrderMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+
+        saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService, never()).reserve(any(), any(), any());
+        verify(milestoneService).initForDropshipSale(1L);
+        verify(accountService).validateAccount(7L);
+    }
+
+    @Test
+    public void testUpdateSaleOrderStatus_dropshipAccountRequired() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus())
+                .setBusinessMode(ErpBusinessModeEnum.DROPSHIP.getMode())
+                .setOrderTime(LocalDateTime.now())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+
+        assertServiceException(() -> saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.APPROVE.getStatus()),
+                DROPSHIP_SALE_ACCOUNT_REQUIRED);
+        verify(saleOrderMapper, never()).updateByIdAndStatus(any(), any(), any());
+        verify(accountService, never()).validateAccount(any());
+    }
+
+    @Test
+    public void testCreatePurchaseOrders_accountRequired() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.APPROVE.getStatus())
+                .setBusinessMode(ErpBusinessModeEnum.DROPSHIP.getMode())
+                .setDropshipPosted(false));
+
+        assertServiceException(() -> saleOrderService.createPurchaseOrders(1L), DROPSHIP_SALE_ACCOUNT_REQUIRED);
+        verify(accountService, never()).validateAccount(any());
+    }
+
+    @Test
+    public void testUpdateSaleOrderStatus_normalReserve() {
+        when(saleOrderMapper.selectById(1L)).thenReturn(new ErpSaleOrderDO().setId(1L)
+                .setStatus(ErpAuditStatus.PROCESS.getStatus())
+                .setBusinessMode(ErpBusinessModeEnum.NORMAL.getMode())
+                .setOrderTime(LocalDateTime.now())
+                .setOutCount(BigDecimal.ZERO).setReturnCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO));
+        when(saleOrderMapper.updateByIdAndStatus(eq(1L), eq(ErpAuditStatus.PROCESS.getStatus()), any()))
+                .thenReturn(1);
+        when(saleOrderItemMapper.selectListByOrderId(1L)).thenReturn(List.of(
+                new ErpSaleOrderItemDO().setId(10L).setProductId(100L).setWarehouseId(2L)
+                        .setCount(new BigDecimal("5")).setOutCount(BigDecimal.ZERO).setClosedCount(BigDecimal.ZERO)));
+
+        saleOrderService.updateSaleOrderStatus(1L, ErpAuditStatus.APPROVE.getStatus());
+
+        verify(stockService).reserve(eq(100L), eq(2L), eq(new BigDecimal("5")));
+        verify(milestoneService, never()).initForDropshipSale(any());
     }
 
 }

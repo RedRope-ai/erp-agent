@@ -353,6 +353,9 @@ export enum DICT_TYPE {
   ERP_STOCK_RECORD_BIZ_TYPE = 'erp_stock_record_biz_type', // 库存明细的业务类型
   ERP_SERIAL_STATUS = 'erp_serial_status', // ERP 序列号状态
   ERP_SUPPLIER_TYPE = 'erp_supplier_type', // ERP 供应商类型：工厂 / 货代 / 其他
+  ERP_BUSINESS_MODE = 'erp_business_mode', // 普通 / 直运
+  ERP_ORDER_MILESTONE_NODE = 'erp_order_milestone_node', // 跟单节点
+  ERP_PAYMENT_TERM_TYPE = 'erp_payment_term_type', // 付款条款
 
   // ========== WMS - 仓库管理模块 ==========
   WMS_MERCHANT_TYPE = 'merchant_type', // WMS 往来企业类型

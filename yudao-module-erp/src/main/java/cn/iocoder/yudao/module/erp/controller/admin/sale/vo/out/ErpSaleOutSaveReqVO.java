@@ -41,6 +41,9 @@ public class ErpSaleOutSaveReqVO {
     @Schema(description = "备注", example = "你猜")
     private String remark;
 
+    @Schema(description = "业务模式：10 普通 / 20 直运")
+    private Integer businessMode;
+
     @Schema(description = "出库清单列表")
     private List<Item> items;
 

@@ -30,7 +30,25 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="仓库名称" min-width="125">
+      <el-table-column label="工厂" min-width="160" v-if="dropship">
+        <template #default="{ row, $index }">
+          <el-form-item
+            :prop="`${$index}.supplierId`"
+            :rules="formRules.supplierId"
+            class="mb-0px!"
+          >
+            <el-select v-model="row.supplierId" clearable filterable placeholder="请选择工厂">
+              <el-option
+                v-for="item in supplierList"
+                :key="item.id"
+                :label="item.name"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
+      </el-table-column>
+      <el-table-column label="仓库名称" min-width="125" v-if="!dropship">
         <template #default="{ row, $index }">
           <el-form-item
             :prop="`${$index}.warehouseId`"
@@ -54,7 +72,7 @@
           </el-form-item>
         </template>
       </el-table-column>
-      <el-table-column label="库存" min-width="100">
+      <el-table-column label="库存" min-width="100" v-if="!dropship">
         <template #default="{ row }">
           <el-form-item class="mb-0px!">
             <el-input disabled v-model="row.stockCount" :formatter="erpCountInputFormatter" />
@@ -203,6 +221,7 @@
 import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { StockApi } from '@/api/erp/stock/stock'
 import { WarehouseApi, WarehouseVO } from '@/api/erp/stock/warehouse'
+import { SupplierApi, SupplierVO } from '@/api/erp/purchase/supplier'
 import {
   erpCountInputFormatter,
   erpPriceInputFormatter,
@@ -213,26 +232,32 @@ import {
 const props = defineProps<{
   items: any[]
   disabled?: boolean
+  dropship?: boolean
 }>()
 const formLoading = ref(false) // 表单的加载中
 const formData = ref<any[]>([])
-const formRules = reactive({
+const formRules = computed(() => ({
   productId: [{ required: true, message: '产品不能为空', trigger: 'blur' }],
-  warehouseId: [{ required: true, message: '仓库不能为空', trigger: 'blur' }],
+  warehouseId: props.dropship ? [] : [{ required: true, message: '仓库不能为空', trigger: 'blur' }],
+  supplierId: props.dropship ? [{ required: true, message: '工厂不能为空', trigger: 'blur' }] : [],
   count: [{ required: true, message: '产品数量不能为空', trigger: 'blur' }]
-})
+}))
 const formRef = ref() // 表单 Ref
 const productList = ref<ProductVO[]>([]) // 产品列表
 const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
 const defaultWarehouse = ref<WarehouseVO>() // 默认仓库
+const supplierList = ref<SupplierVO[]>([])
 
 /** 初始化设置出库项 */
 watch(
   () => props.items,
   async (val) => {
     val.forEach((item) => {
-      if (item.warehouseId == null) {
+      if (!props.dropship && item.warehouseId == null) {
         item.warehouseId = defaultWarehouse.value?.id
+      }
+      if (props.dropship) {
+        item.warehouseId = undefined
       }
     })
     formData.value = val
@@ -287,7 +312,8 @@ const handleAdd = () => {
   const row = {
     id: undefined,
     productId: undefined,
-    warehouseId: defaultWarehouse.value?.id,
+    warehouseId: props.dropship ? undefined : defaultWarehouse.value?.id,
+    supplierId: undefined,
     productUnitId: undefined, // 产品单位编号
     productUnitName: undefined, // 产品单位
     productBarCode: undefined, // 产品条码
@@ -349,10 +375,14 @@ defineExpose({ validate })
 onMounted(async () => {
   productList.value = await ProductApi.getProductSimpleList()
   warehouseList.value = await WarehouseApi.getWarehouseSimpleList()
+  supplierList.value = await SupplierApi.getSupplierSimpleList()
   defaultWarehouse.value = warehouseList.value.find((item) => item.defaultStatus)
   formData.value.forEach((item) => {
-    if (item.warehouseId == null) {
+    if (!props.dropship && item.warehouseId == null) {
       item.warehouseId = defaultWarehouse.value?.id
+    }
+    if (props.dropship) {
+      item.warehouseId = undefined
     }
   })
   // 默认添加一个

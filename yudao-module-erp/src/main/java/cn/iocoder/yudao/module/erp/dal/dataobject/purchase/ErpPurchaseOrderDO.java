@@ -90,6 +90,10 @@ public class ErpPurchaseOrderDO extends BaseDO {
      * 定金金额，单位：元
      */
     private BigDecimal depositPrice;
+    /**
+     * 已审付款（挂本订单）
+     */
+    private BigDecimal paymentPrice;
 
     /**
      * 附件地址
@@ -116,5 +120,24 @@ public class ErpPurchaseOrderDO extends BaseDO {
      * 关单数量
      */
     private BigDecimal closedCount;
+
+    /**
+     * 业务模式
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum}
+     */
+    private Integer businessMode;
+    /**
+     * 来源销售订单
+     */
+    private Long saleOrderId;
+    /**
+     * 工厂直发
+     */
+    private Boolean factoryDirect;
+    /**
+     * 直运分录锁定：禁止改数量/产品
+     */
+    private Boolean dropshipLocked;
 
 }

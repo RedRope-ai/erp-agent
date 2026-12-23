@@ -65,6 +65,16 @@ public interface ErpWarehouseService {
     ErpWarehouseDO getWarehouse(Long id);
 
     /**
+     * 租户内唯一直发仓，未配置时返回 null
+     */
+    ErpWarehouseDO getDropshipWarehouse();
+
+    /**
+     * 租户内唯一直发仓，未配置则抛错
+     */
+    ErpWarehouseDO requireDropshipWarehouse();
+
+    /**
      * 校验仓库列表的有效性
      *
      * @param ids 编号数组

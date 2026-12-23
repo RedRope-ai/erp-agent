@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinancePaymentItemDO;
+import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -33,7 +34,9 @@ public interface ErpFinancePaymentItemMapper extends BaseMapperX<ErpFinancePayme
         List<Map<String, Object>> result = selectMaps(new QueryWrapper<ErpFinancePaymentItemDO>()
                 .select("SUM(payment_price) AS payment_price_sum")
                 .eq("biz_id", bizId)
-                .eq("biz_type", bizType));
+                .eq("biz_type", bizType)
+                .apply("EXISTS (SELECT 1 FROM erp_finance_payment p WHERE p.id = erp_finance_payment_item.payment_id"
+                        + " AND p.status = {0} AND p.deleted = 0)", ErpAuditStatus.APPROVE.getStatus()));
         // 获得数量
         if (CollUtil.isEmpty(result)) {
             return BigDecimal.ZERO;

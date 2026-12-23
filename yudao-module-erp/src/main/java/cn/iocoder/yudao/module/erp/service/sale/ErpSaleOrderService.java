@@ -43,6 +43,18 @@ public interface ErpSaleOrderService {
     void updateSaleOrderStatus(Long id, Integer status);
 
     /**
+     * 直运销售订单按行供应商拆单生成工厂直发采购订单
+     *
+     * @return 采购订单编号列表
+     */
+    java.util.List<Long> createPurchaseOrders(Long id);
+
+    /**
+     * 重算挂本订单的已审收款
+     */
+    void updateSaleOrderReceiptPrice(Long id, java.math.BigDecimal receiptPrice);
+
+    /**
      * 关单：关闭全部行剩余数量并释放预占
      */
     void closeSaleOrder(Long id);

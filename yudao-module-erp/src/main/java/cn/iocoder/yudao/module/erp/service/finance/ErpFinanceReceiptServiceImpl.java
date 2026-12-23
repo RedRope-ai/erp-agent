@@ -10,14 +10,18 @@ import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.receipt.ErpFinanc
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.receipt.ErpFinanceReceiptSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptItemDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinanceReceiptItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinanceReceiptMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpOrderMilestoneService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleReturnService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpBizNoDuplicateService;
@@ -63,6 +67,12 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
     private ErpSaleOutService saleOutService;
     @Resource
     private ErpSaleReturnService saleReturnService;
+    @Resource
+    private ErpSaleOrderService saleOrderService;
+    @Resource
+    private ErpOrderMilestoneService milestoneService;
+    @Resource
+    private ErpSaleOutMapper saleOutMapper;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -157,6 +167,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         if (updateCount == 0) {
             throw exception(approve ? FINANCE_RECEIPT_APPROVE_FAIL : FINANCE_RECEIPT_PROCESS_FAIL);
         }
+        // 审核/反审后按已审收款重算已收
+        updateSalePrice(financeReceiptItemMapper.selectListByReceiptId(id));
     }
 
     private List<ErpFinanceReceiptItemDO> validateFinanceReceiptItems(
@@ -171,6 +183,10 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
                 ErpSaleReturnDO saleReturn = saleReturnService.validateSaleReturn(item.getBizId());
                 Assert.equals(saleReturn.getCustomerId(), customerId, "客户必须相同");
                 item.setTotalPrice(saleReturn.getTotalPrice().negate()).setBizNo(saleReturn.getNo());
+            } else if (ObjectUtil.equal(item.getBizType(), ErpBizTypeEnum.SALE_ORDER.getType())) {
+                ErpSaleOrderDO saleOrder = saleOrderService.validateSaleOrder(item.getBizId());
+                Assert.equals(saleOrder.getCustomerId(), customerId, "客户必须相同");
+                item.setTotalPrice(saleOrder.getTotalPrice()).setBizNo(saleOrder.getNo());
             } else {
                 throw new IllegalArgumentException("业务类型不正确：" + item.getBizType());
             }
@@ -205,8 +221,15 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
                     receiptItem.getBizId(), receiptItem.getBizType());
             if (ErpBizTypeEnum.SALE_OUT.getType().equals(receiptItem.getBizType())) {
                 saleOutService.updateSaleInReceiptPrice(receiptItem.getBizId(), totalReceiptPrice);
+                ErpSaleOutDO saleOut = saleOutService.getSaleOut(receiptItem.getBizId());
+                if (saleOut != null) {
+                    maybeCompleteReceiptMilestone(saleOut.getOrderId());
+                }
             } else if (ErpBizTypeEnum.SALE_RETURN.getType().equals(receiptItem.getBizType())) {
                 saleReturnService.updateSaleReturnRefundPrice(receiptItem.getBizId(), totalReceiptPrice.negate());
+            } else if (ErpBizTypeEnum.SALE_ORDER.getType().equals(receiptItem.getBizType())) {
+                saleOrderService.updateSaleOrderReceiptPrice(receiptItem.getBizId(), totalReceiptPrice);
+                maybeCompleteReceiptMilestone(receiptItem.getBizId());
             } else {
                 throw new IllegalArgumentException("业务类型不正确：" + receiptItem.getBizType());
             }
@@ -240,6 +263,26 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
             // 2.3 更新销售出库、退货的收款金额情况
             updateSalePrice(receiptItems);
         });
+    }
+
+    private void maybeCompleteReceiptMilestone(Long saleOrderId) {
+        if (saleOrderId == null) {
+            return;
+        }
+        ErpSaleOrderDO order = saleOrderService.getSaleOrder(saleOrderId);
+        if (order == null) {
+            return;
+        }
+        BigDecimal received = order.getReceiptPrice() != null ? order.getReceiptPrice() : BigDecimal.ZERO;
+        List<ErpSaleOutDO> outs = saleOutMapper.selectListByOrderId(saleOrderId);
+        for (ErpSaleOutDO out : outs) {
+            if (out.getReceiptPrice() != null) {
+                received = received.add(out.getReceiptPrice());
+            }
+        }
+        if (order.getTotalPrice() != null && received.compareTo(order.getTotalPrice()) >= 0) {
+            milestoneService.tryCompleteReceipt(saleOrderId);
+        }
     }
 
     private ErpFinanceReceiptDO validateFinanceReceiptExists(Long id) {

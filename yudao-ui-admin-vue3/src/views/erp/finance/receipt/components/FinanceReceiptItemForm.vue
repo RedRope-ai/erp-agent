@@ -59,11 +59,13 @@
   </el-form>
   <el-row justify="center" class="mt-3" v-if="!disabled">
     <el-button @click="handleOpenSaleOut" round>+ 添加销售出库单</el-button>
+    <el-button @click="handleOpenSaleOrder" round>+ 添加销售订单（定金）</el-button>
     <el-button @click="handleOpenSaleReturn" round>+ 添加销售退货单</el-button>
   </el-row>
 
   <!-- 可收款的【销售出库单】列表 -->
   <SaleOutReceiptEnableList ref="saleOutReceiptEnableListRef" @success="handleAddSaleOut" />
+  <SaleOrderReceiptEnableList ref="saleOrderReceiptEnableListRef" @success="handleAddSaleOrder" />
   <!-- 可退款的【销售退货单】列表 -->
   <SaleReturnRefundEnableList ref="saleReturnRefundEnableListRef" @success="handleAddSaleReturn" />
 </template>
@@ -71,9 +73,11 @@
 import { erpPriceInputFormatter, getSumValue } from '@/utils'
 import SaleOutReceiptEnableList from '@/views/erp/sale/out/components/SaleOutReceiptEnableList.vue'
 import SaleReturnRefundEnableList from '@/views/erp/sale/return/components/SaleReturnRefundEnableList.vue'
+import SaleOrderReceiptEnableList from '@/views/erp/sale/order/components/SaleOrderReceiptEnableList.vue'
 import { SaleOutVO } from '@/api/erp/sale/out'
 import { ErpBizType } from '@/utils/constants'
 import { SaleReturnVO } from '@/api/erp/sale/return'
+import { SaleOrderVO } from '@/api/erp/sale/order'
 
 const props = defineProps<{
   items: any[]
@@ -126,6 +130,29 @@ const handleOpenSaleOut = () => {
   }
   saleOutReceiptEnableListRef.value.open(props.customerId)
 }
+const saleOrderReceiptEnableListRef = ref()
+const handleOpenSaleOrder = () => {
+  if (!props.customerId) {
+    message.error('请选择客户')
+    return
+  }
+  saleOrderReceiptEnableListRef.value.open(props.customerId)
+}
+const handleAddSaleOrder = (rows: SaleOrderVO[]) => {
+  rows.forEach((row) => {
+    const receipted = row.receiptPrice ?? 0
+    const deposit = row.depositPrice ?? row.totalPrice
+    formData.value.push({
+      bizId: row.id,
+      bizType: ErpBizType.SALE_ORDER,
+      bizNo: row.no,
+      totalPrice: row.totalPrice,
+      receiptedPrice: receipted,
+      receiptPrice: Math.max(deposit - receipted, 0)
+    })
+  })
+}
+
 const handleAddSaleOut = (rows: SaleOutVO[]) => {
   rows.forEach((row) => {
     const receiptPrice = (row as SaleOutVO & { receiptPrice: number }).receiptPrice

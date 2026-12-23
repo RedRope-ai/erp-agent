@@ -20,6 +20,23 @@ export interface SaleOrderVO {
   outCount?: number // 销售出库数量
   returnCount?: number // 销售退货数量
   closedCount?: number // 关单数量
+  businessMode?: number
+  dropshipPosted?: boolean
+  paymentTerm?: number
+  depositRatio?: number
+  depositDueDate?: string
+  balanceDueDate?: string
+  tradeTerm?: string
+  portName?: string
+  currency?: string
+  exchangeRate?: number
+  receiptPrice?: number
+  outReceiptPrice?: number
+  totalReceiptPrice?: number
+  unpaidPrice?: number
+  overdue?: boolean
+  currentNodeCode?: number
+  currentNodeOverdue?: boolean
   items: SaleOrderItemVO[] // 订单项
 }
 
@@ -44,6 +61,8 @@ export interface SaleOrderItemVO {
   totalPrice: number
   remark?: string
   warehouseId?: number
+  supplierId?: number
+  foreignPrice?: number
   batchEnabled?: boolean
   serialEnabled?: boolean
 }
@@ -99,5 +118,29 @@ export const SaleOrderApi = {
   // 导出销售订单 Excel
   exportSaleOrder: async (params: any) => {
     return await request.download({ url: `/erp/sale-order/export-excel`, params })
+  },
+
+  createPurchaseOrders: async (id: number) => {
+    return await request.post({ url: `/erp/sale-order/create-purchase-orders`, params: { id } })
+  },
+
+  dropshipPost: async (id: number) => {
+    return await request.post({ url: `/erp/sale-order/dropship-post`, params: { id } })
+  },
+
+  dropshipUnpost: async (id: number) => {
+    return await request.post({ url: `/erp/sale-order/dropship-unpost`, params: { id } })
+  },
+
+  getMilestoneList: async (saleOrderId: number) => {
+    return await request.get({ url: `/erp/sale-order/milestone/list`, params: { saleOrderId } })
+  },
+
+  updateMilestone: async (data: any) => {
+    return await request.put({ url: `/erp/sale-order/milestone/update`, data })
+  },
+
+  updateMilestoneBatch: async (items: any[]) => {
+    return await request.put({ url: `/erp/sale-order/milestone/batch-update`, data: { items } })
   }
 }

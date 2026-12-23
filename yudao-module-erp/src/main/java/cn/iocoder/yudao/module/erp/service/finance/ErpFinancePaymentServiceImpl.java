@@ -157,6 +157,7 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         if (updateCount == 0) {
             throw exception(approve ? FINANCE_PAYMENT_APPROVE_FAIL : FINANCE_PAYMENT_PROCESS_FAIL);
         }
+        updatePurchasePrice(financePaymentItemMapper.selectListByPaymentId(id));
     }
 
     private List<ErpFinancePaymentItemDO> validateFinancePaymentItems(

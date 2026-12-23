@@ -33,6 +33,18 @@ public class ErpPurchaseOrderSaveReqVO {
     @Schema(description = "定金金额，单位：元", example = "7127")
     private BigDecimal depositPrice;
 
+    @Schema(description = "业务模式：10 普通 / 20 直运")
+    private Integer businessMode;
+
+    @Schema(description = "来源销售订单")
+    private Long saleOrderId;
+
+    @Schema(description = "工厂直发")
+    private Boolean factoryDirect;
+
+    @Schema(description = "直运分录锁定")
+    private Boolean dropshipLocked;
+
     @Schema(description = "附件地址", example = "https://www.iocoder.cn")
     private String fileUrl;
 
@@ -49,9 +61,11 @@ public class ErpPurchaseOrderSaveReqVO {
         @Schema(description = "订单项编号", example = "11756")
         private Long id;
 
-        @Schema(description = "仓库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
-        @NotNull(message = "仓库不能为空")
+        @Schema(description = "仓库编号。直运必须为空", example = "3113")
         private Long warehouseId;
+
+        @Schema(description = "来源销售订单行")
+        private Long saleOrderItemId;
 
         @Schema(description = "产品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         @NotNull(message = "产品编号不能为空")

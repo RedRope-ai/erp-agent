@@ -125,6 +125,20 @@ public class ErpWarehouseServiceImpl implements ErpWarehouseService {
     }
 
     @Override
+    public ErpWarehouseDO getDropshipWarehouse() {
+        return warehouseMapper.selectDropshipWarehouse();
+    }
+
+    @Override
+    public ErpWarehouseDO requireDropshipWarehouse() {
+        ErpWarehouseDO warehouse = getDropshipWarehouse();
+        if (warehouse == null) {
+            throw exception(DROPSHIP_WAREHOUSE_NOT_EXISTS);
+        }
+        return warehouse;
+    }
+
+    @Override
     public List<ErpWarehouseDO> validWarehouseList(Collection<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             return Collections.emptyList();

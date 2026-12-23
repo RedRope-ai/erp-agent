@@ -19,6 +19,11 @@ export interface PurchaseOrderVO {
   inCount?: number // 采购入库数量
   returnCount?: number // 采购退货数量
   closedCount?: number // 关单数量
+  businessMode?: number
+  saleOrderId?: number
+  factoryDirect?: boolean
+  dropshipLocked?: boolean
+  paymentPrice?: number
   items: PurchaseOrderItemVO[] // 订单项
 }
 
@@ -43,6 +48,7 @@ export interface PurchaseOrderItemVO {
   totalPrice: number
   remark?: string
   warehouseId?: number
+  saleOrderItemId?: number
   batchEnabled?: boolean
   serialEnabled?: boolean
 }

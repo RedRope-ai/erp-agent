@@ -1,5 +1,5 @@
 <template>
-  <Dialog :title="dialogTitle" v-model="dialogVisible" width="1080">
+  <ContentWrap>
     <el-form
       ref="formRef"
       :model="formData"
@@ -12,6 +12,7 @@
         <el-col :span="8">
           <el-form-item label="订单单号" prop="no">
             <el-input disabled v-model="formData.no" placeholder="保存时自动生成" />
+            <el-tag v-if="formData.factoryDirect" type="success" class="ml-8px">工厂直发</el-tag>
           </el-form-item>
         </el-col>
         <el-col :span="8">
@@ -69,6 +70,8 @@
               :items="formData.items"
               :supplier-id="formData.supplierId"
               :disabled="disabled"
+              :factory-direct="formData.factoryDirect"
+              :dropship-locked="formData.dropshipLocked"
               @import="openImportForm"
             />
           </el-tab-pane>
@@ -133,13 +136,13 @@
         </el-col>
       </el-row>
     </el-form>
-    <template #footer>
+    <div class="mt-10px">
+      <el-button @click="goBack">返 回</el-button>
       <el-button @click="submitForm" type="primary" :disabled="formLoading" v-if="!disabled">
-        确 定
+        保 存
       </el-button>
-      <el-button @click="dialogVisible = false">取 消</el-button>
-    </template>
-  </Dialog>
+    </div>
+  </ContentWrap>
   <ExcelImportForm
     ref="importFormRef"
     action="/erp/purchase-order"
@@ -160,15 +163,15 @@ import * as UserApi from '@/api/system/user'
 import { AccountApi, AccountVO } from '@/api/erp/finance/account'
 
 /** ERP 销售订单表单 */
-defineOptions({ name: 'PurchaseOrderForm' })
+defineOptions({ name: 'ErpPurchaseOrderForm' })
 
 const { t } = useI18n() // 国际化
 const message = useMessage() // 消息弹窗
+const route = useRoute()
+const router = useRouter()
 
-const dialogVisible = ref(false) // 弹窗的是否展示
-const dialogTitle = ref('') // 弹窗的标题
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
-const formType = ref('') // 表单的类型：create - 新增；update - 修改；detail - 详情
+const formType = computed(() => (route.query.type as string) || 'create')
 const formData = ref<PurchaseOrderVO>({
   id: undefined as number | undefined,
   supplierId: undefined as number | undefined,
@@ -244,37 +247,10 @@ watch(
   { deep: true }
 )
 
-/** 打开弹窗 */
-const open = async (type: string, id?: number) => {
-  dialogVisible.value = true
-  dialogTitle.value = t('action.' + type)
-  formType.value = type
-  resetForm()
-  // 修改时，设置数据
-  if (id) {
-    formLoading.value = true
-    try {
-      formData.value = await PurchaseOrderApi.getPurchaseOrder(id)
-    } finally {
-      formLoading.value = false
-    }
-  }
-  previousSupplierId.value = formData.value.supplierId
-  // 加载供应商列表
-  supplierList.value = await SupplierApi.getSupplierSimpleList()
-  // 加载用户列表
-  userList.value = await UserApi.getSimpleUserList()
-  // 加载账户列表
-  accountList.value = await AccountApi.getAccountSimpleList()
-  const defaultAccount = accountList.value.find((item) => item.defaultStatus)
-  if (defaultAccount) {
-    formData.value.accountId = defaultAccount.id
-  }
+const goBack = () => {
+  router.push({ path: '/erp/purchase/order' })
 }
-defineExpose({ open }) // 提供 open 方法，用于打开弹窗
 
-/** 提交表单 */
-const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
 const submitForm = async () => {
   // 校验表单
   await formRef.value.validate()
@@ -284,15 +260,13 @@ const submitForm = async () => {
   try {
     const data = formData.value as unknown as PurchaseOrderVO
     if (formType.value === 'create') {
-      await PurchaseOrderApi.createPurchaseOrder(data)
+      const id = await PurchaseOrderApi.createPurchaseOrder(data)
       message.success(t('common.createSuccess'))
+      await router.replace({ path: '/erp/purchase/order/form', query: { type: 'update', id } })
     } else {
       await PurchaseOrderApi.updatePurchaseOrder(data)
       message.success(t('common.updateSuccess'))
     }
-    dialogVisible.value = false
-    // 发送操作成功的事件
-    emit('success')
   } finally {
     formLoading.value = false
   }
@@ -317,4 +291,26 @@ const resetForm = () => {
   previousSupplierId.value = undefined
   formRef.value?.resetFields()
 }
+
+onMounted(async () => {
+  supplierList.value = await SupplierApi.getSupplierSimpleList()
+  userList.value = await UserApi.getSimpleUserList()
+  accountList.value = await AccountApi.getAccountSimpleList()
+  const id = route.query.id ? Number(route.query.id) : undefined
+  if (id) {
+    formLoading.value = true
+    try {
+      formData.value = await PurchaseOrderApi.getPurchaseOrder(id)
+    } finally {
+      formLoading.value = false
+    }
+  } else {
+    resetForm()
+    const defaultAccount = accountList.value.find((item) => item.defaultStatus)
+    if (defaultAccount) {
+      formData.value.accountId = defaultAccount.id
+    }
+  }
+  previousSupplierId.value = formData.value.supplierId
+})
 </script>

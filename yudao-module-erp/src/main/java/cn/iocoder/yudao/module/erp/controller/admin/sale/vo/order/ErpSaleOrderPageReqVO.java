@@ -77,4 +77,10 @@ public class ErpSaleOrderPageReqVO extends PageParam {
     @Schema(description = "是否可退货", example = "true")
     private Boolean returnEnable;
 
+    @Schema(description = "业务模式")
+    private Integer businessMode;
+
+    @Schema(description = "是否可挂定金收款")
+    private Boolean receiptEnable;
+
 }

@@ -1330,6 +1330,40 @@ const remainingRouter: AppRouteRecordRaw[] = [
         ]
       }
     ]
+  },
+  {
+    path: '/erp',
+    component: Layout,
+    name: 'ErpHiddenForm',
+    meta: {
+      hidden: true
+    },
+    children: [
+      {
+        path: 'sale/order/form',
+        component: () => import('@/views/erp/sale/order/SaleOrderForm.vue'),
+        name: 'ErpSaleOrderForm',
+        meta: {
+          title: '销售订单',
+          noCache: true,
+          hidden: true,
+          canTo: true,
+          activeMenu: '/erp/sale/order'
+        }
+      },
+      {
+        path: 'purchase/order/form',
+        component: () => import('@/views/erp/purchase/order/PurchaseOrderForm.vue'),
+        name: 'ErpPurchaseOrderForm',
+        meta: {
+          title: '采购订单',
+          noCache: true,
+          hidden: true,
+          canTo: true,
+          activeMenu: '/erp/purchase/order'
+        }
+      }
+    ]
   }
 ]
 

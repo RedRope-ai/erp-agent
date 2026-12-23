@@ -66,6 +66,41 @@ public class ErpSaleOrderRespVO {
     @Schema(description = "定金金额，单位：元", requiredMode = Schema.RequiredMode.REQUIRED, example = "7127")
     private BigDecimal depositPrice;
 
+    @Schema(description = "业务模式")
+    private Integer businessMode;
+    @Schema(description = "是否已直发过账")
+    private Boolean dropshipPosted;
+    @Schema(description = "付款条款")
+    private Integer paymentTerm;
+    @Schema(description = "定金比例")
+    private BigDecimal depositRatio;
+    @Schema(description = "定金到期日")
+    private LocalDateTime depositDueDate;
+    @Schema(description = "尾款到期日")
+    private LocalDateTime balanceDueDate;
+    @Schema(description = "贸易条款")
+    private String tradeTerm;
+    @Schema(description = "港口")
+    private String portName;
+    @Schema(description = "成交币种")
+    private String currency;
+    @Schema(description = "汇率")
+    private BigDecimal exchangeRate;
+    @Schema(description = "挂订单已审收款")
+    private BigDecimal receiptPrice;
+    @Schema(description = "挂出库已审收款合计")
+    private BigDecimal outReceiptPrice;
+    @Schema(description = "已收合计")
+    private BigDecimal totalReceiptPrice;
+    @Schema(description = "未收")
+    private BigDecimal unpaidPrice;
+    @Schema(description = "收款是否逾期")
+    private Boolean overdue;
+    @Schema(description = "当前跟单节点")
+    private Integer currentNodeCode;
+    @Schema(description = "当前节点是否逾期")
+    private Boolean currentNodeOverdue;
+
     @Schema(description = "附件地址", example = "https://www.iocoder.cn")
     @ExcelProperty("附件地址")
     private String fileUrl;
@@ -111,6 +146,12 @@ public class ErpSaleOrderRespVO {
 
         @Schema(description = "仓库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         private Long warehouseId;
+
+        @Schema(description = "直运行工厂")
+        private Long supplierId;
+
+        @Schema(description = "外币成交价")
+        private BigDecimal foreignPrice;
 
         @Schema(description = "产品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         private Long productId;

@@ -164,7 +164,35 @@
       @selection-change="handleSelectionChange"
     >
       <el-table-column width="30" label="选择" type="selection" />
-      <el-table-column min-width="180" label="订单单号" align="center" prop="no" />
+      <el-table-column min-width="180" label="订单单号" align="center" prop="no">
+        <template #default="scope">
+          <el-button link type="primary" @click="openForm('detail', scope.row.id)">
+            {{ scope.row.no }}
+          </el-button>
+        </template>
+      </el-table-column>
+      <el-table-column label="业务模式" align="center" width="90">
+        <template #default="scope">
+          <dict-tag :type="DICT_TYPE.ERP_BUSINESS_MODE" :value="scope.row.businessMode" />
+        </template>
+      </el-table-column>
+      <el-table-column label="当前节点" align="center" width="100">
+        <template #default="scope">
+          <dict-tag
+            v-if="scope.row.currentNodeCode"
+            :type="DICT_TYPE.ERP_ORDER_MILESTONE_NODE"
+            :value="scope.row.currentNodeCode"
+          />
+          <el-badge v-if="scope.row.currentNodeOverdue" is-dot type="danger" class="ml-4px" />
+        </template>
+      </el-table-column>
+      <el-table-column label="已收" align="center" prop="totalReceiptPrice" :formatter="erpPriceTableColumnFormatter" />
+      <el-table-column label="未收" align="center" prop="unpaidPrice" :formatter="erpPriceTableColumnFormatter" />
+      <el-table-column label="逾期" align="center" width="80">
+        <template #default="scope">
+          <el-tag v-if="scope.row.overdue" type="danger">逾期</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="产品信息" align="center" prop="productNames" min-width="200" />
       <el-table-column label="客户" align="center" prop="customerName" />
       <el-table-column
@@ -229,7 +257,7 @@
           <dict-tag :type="DICT_TYPE.ERP_AUDIT_STATUS" :value="scope.row.status" />
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" fixed="right" width="280">
+      <el-table-column label="操作" align="center" fixed="right" width="320">
         <template #default="scope">
           <el-button
             link
@@ -246,6 +274,15 @@
             :disabled="scope.row.status === 20"
           >
             编辑
+          </el-button>
+          <el-button
+            link
+            type="primary"
+            v-if="scope.row.businessMode === 20 && scope.row.status === 20"
+            v-hasPermi="['erp:sale-order:update']"
+            @click="openForm('detail', scope.row.id, { tab: 'milestone' })"
+          >
+            跟单
           </el-button>
           <el-button
             link
@@ -294,8 +331,6 @@
     />
   </ContentWrap>
 
-  <!-- 表单弹窗：添加/修改 -->
-  <SaleOrderForm ref="formRef" @success="getList" />
 </template>
 
 <script setup lang="ts">
@@ -303,7 +338,6 @@ import { getIntDictOptions, DICT_TYPE } from '@/utils/dict'
 import { dateFormatter2 } from '@/utils/formatTime'
 import download from '@/utils/download'
 import { SaleOrderApi, SaleOrderVO } from '@/api/erp/sale/order'
-import SaleOrderForm from './SaleOrderForm.vue'
 import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { UserVO } from '@/api/system/user'
 import * as UserApi from '@/api/system/user'
@@ -315,6 +349,7 @@ defineOptions({ name: 'ErpSaleOrder' })
 
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
+const router = useRouter()
 
 const loading = ref(true) // 列表的加载中
 const list = ref<SaleOrderVO[]>([]) // 列表的数据
@@ -363,9 +398,15 @@ const resetQuery = () => {
 }
 
 /** 添加/修改操作 */
-const formRef = ref()
-const openForm = (type: string, id?: number) => {
-  formRef.value.open(type, id)
+const openForm = (type: string, id?: number, extra?: Record<string, string>) => {
+  router.push({
+    name: 'ErpSaleOrderForm',
+    query: {
+      type,
+      ...(id ? { id: String(id) } : {}),
+      ...extra
+    }
+  })
 }
 
 /** 删除按钮操作 */

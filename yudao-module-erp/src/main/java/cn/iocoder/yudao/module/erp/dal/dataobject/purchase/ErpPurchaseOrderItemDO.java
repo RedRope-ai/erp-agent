@@ -39,8 +39,13 @@ public class ErpPurchaseOrderItemDO extends BaseDO {
      * 仓库编号
      *
      * 关联 {@link cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO#getId()}
+     * 直运采购订单行必须为空，直发仓只写在入库行。
      */
     private Long warehouseId;
+    /**
+     * 来源销售订单行
+     */
+    private Long saleOrderItemId;
     /**
      * 产品编号
      *

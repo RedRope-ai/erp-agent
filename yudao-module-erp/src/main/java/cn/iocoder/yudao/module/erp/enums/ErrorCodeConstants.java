@@ -78,6 +78,7 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode SALE_ORDER_CLOSE_FAIL_NO_REMAIN = new ErrorCode(1_020_201_012, "关单失败，没有可关闭的剩余数量");
     ErrorCode SALE_ORDER_PROCESS_FAIL_EXISTS_CLOSE = new ErrorCode(1_020_201_013, "反审核失败，订单已关单");
     ErrorCode SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT = new ErrorCode(1_020_201_014, "关单失败，存在未审核的销售出库单{}，请先审核或作废");
+    ErrorCode SALE_ORDER_ACCOUNT_REQUIRED = new ErrorCode(1_020_201_015, "结算账户必填");
 
     // ========== ERP 销售出库（1-030-202-000） ==========
     ErrorCode SALE_OUT_NOT_EXISTS = new ErrorCode(1_020_202_000, "销售出库单不存在");
@@ -211,6 +212,25 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode FINANCE_RECEIPT_APPROVE_FAIL = new ErrorCode(1_030_602_003, "审核失败，只有未审核的收款单才能审核");
     ErrorCode FINANCE_RECEIPT_NO_EXISTS = new ErrorCode(1_030_602_004, "生成收款单号失败，请重新提交");
     ErrorCode FINANCE_RECEIPT_UPDATE_FAIL_APPROVE = new ErrorCode(1_030_602_005, "收款单({})已审核，无法修改");
+
+    // ========== ERP 直运 1-030-411-000 ==========
+    ErrorCode DROPSHIP_WAREHOUSE_NOT_EXISTS = new ErrorCode(1_030_411_000, "未配置直发仓，无法直发过账");
+    ErrorCode DROPSHIP_SALE_NOT_APPROVE = new ErrorCode(1_030_411_001, "直运销售订单未审核，无法操作");
+    ErrorCode DROPSHIP_SALE_NOT_DROPSHIP = new ErrorCode(1_030_411_002, "销售订单不是直运模式");
+    ErrorCode DROPSHIP_ALREADY_POSTED = new ErrorCode(1_030_411_003, "销售订单已直发过账，请先撤销");
+    ErrorCode DROPSHIP_NOT_POSTED = new ErrorCode(1_030_411_004, "销售订单尚未直发过账");
+    ErrorCode DROPSHIP_ITEM_SUPPLIER_REQUIRED = new ErrorCode(1_030_411_005, "直运订单行必须指定工厂供应商");
+    ErrorCode DROPSHIP_WAREHOUSE_FORBIDDEN_ON_ORDER = new ErrorCode(1_030_411_006, "直运订单行不能填写仓库，直发仓只写在入库/出库行");
+    ErrorCode DROPSHIP_PURCHASE_ALREADY_CREATED = new ErrorCode(1_030_411_007, "该销售订单已生成工厂直发采购订单");
+    ErrorCode DROPSHIP_PURCHASE_NOT_CREATED = new ErrorCode(1_030_411_008, "请先生成工厂直发采购订单");
+    ErrorCode DROPSHIP_POST_STOCK_CHANGED = new ErrorCode(1_030_411_009, "直发过账后直发仓结存发生变化，产品({}) 过账前 {} 过账后 {}");
+    ErrorCode WAREHOUSE_DROPSHIP_FORBIDDEN_ON_NORMAL_ORDER = new ErrorCode(1_030_411_010, "普通订单不能使用直发仓");
+    ErrorCode PURCHASE_ORDER_DROPSHIP_QTY_LOCKED = new ErrorCode(1_030_411_011, "工厂直发采购单已锁定数量和产品，只能改单价");
+    ErrorCode MILESTONE_NOT_EXISTS = new ErrorCode(1_030_411_012, "跟单节点不存在");
+    ErrorCode FINANCE_RECEIPT_SALE_ORDER_NOT_APPROVE = new ErrorCode(1_030_411_013, "销售订单未审核，不能登记定金收款");
+    ErrorCode DROPSHIP_POSTED_CANNOT_UNAPPROVE_PURCHASE = new ErrorCode(1_030_411_014, "销售订单已直发过账，不能反审工厂直发采购单");
+    ErrorCode DROPSHIP_SALE_ACCOUNT_REQUIRED = new ErrorCode(1_030_411_015, "该订单未选择结算账户，请先补充");
+    ErrorCode SALE_ORDER_MILESTONE_NOT_APPROVE = new ErrorCode(1_030_411_016, "订单尚未审批，不能维护跟单节点");
 
     // ========== ERP 导入 1-030-700-000 ==========
     ErrorCode ERP_IMPORT_LIST_IS_EMPTY = new ErrorCode(1_030_700_000, "导入列表不能为空");

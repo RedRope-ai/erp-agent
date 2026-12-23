@@ -69,6 +69,11 @@ public interface ErpPurchaseOrderService {
     void updatePurchaseOrderReturnCount(Long orderId, Map<Long, BigDecimal> returnCountMap);
 
     /**
+     * 重算挂本订单的已审付款
+     */
+    void updatePurchaseOrderPaymentPrice(Long id, BigDecimal paymentPrice);
+
+    /**
      * 删除采购订单
      *
      * @param ids 编号数组

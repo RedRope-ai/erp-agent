@@ -36,6 +36,33 @@ public class ErpSaleOrderSaveReqVO {
     @Schema(description = "定金金额，单位：元", example = "7127")
     private BigDecimal depositPrice;
 
+    @Schema(description = "业务模式：10 普通 / 20 直运", example = "20")
+    private Integer businessMode;
+
+    @Schema(description = "贸易条款")
+    private String tradeTerm;
+
+    @Schema(description = "港口")
+    private String portName;
+
+    @Schema(description = "成交币种")
+    private String currency;
+
+    @Schema(description = "汇率快照")
+    private BigDecimal exchangeRate;
+
+    @Schema(description = "付款条款")
+    private Integer paymentTerm;
+
+    @Schema(description = "定金比例，百分比")
+    private BigDecimal depositRatio;
+
+    @Schema(description = "定金到期日")
+    private LocalDateTime depositDueDate;
+
+    @Schema(description = "尾款到期日")
+    private LocalDateTime balanceDueDate;
+
     @Schema(description = "附件地址", example = "https://www.iocoder.cn")
     private String fileUrl;
 
@@ -52,9 +79,14 @@ public class ErpSaleOrderSaveReqVO {
         @Schema(description = "订单项编号", example = "11756")
         private Long id;
 
-        @Schema(description = "仓库编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
-        @NotNull(message = "仓库不能为空")
+        @Schema(description = "仓库编号。直运必须为空", example = "3113")
         private Long warehouseId;
+
+        @Schema(description = "直运行指定工厂")
+        private Long supplierId;
+
+        @Schema(description = "外币成交价")
+        private BigDecimal foreignPrice;
 
         @Schema(description = "产品编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "3113")
         @NotNull(message = "产品编号不能为空")

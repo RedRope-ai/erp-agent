@@ -2,7 +2,9 @@ package cn.iocoder.yudao.module.erp.dal.dataobject.sale;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountDO;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.KeySequence;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
@@ -96,6 +98,10 @@ public class ErpSaleOrderDO extends BaseDO {
      * 定金金额，单位：元
      */
     private BigDecimal depositPrice;
+    /**
+     * 已审收款（挂本订单的 SALE_ORDER 收款合计）
+     */
+    private BigDecimal receiptPrice;
 
     /**
      * 附件地址
@@ -122,5 +128,64 @@ public class ErpSaleOrderDO extends BaseDO {
      * 关单数量
      */
     private BigDecimal closedCount;
+
+    /**
+     * 业务模式
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum}
+     */
+    private Integer businessMode;
+    /**
+     * 来源报价单（阶段 1，本轮可空）
+     */
+    private Long quotationId;
+    /**
+     * 是否已直发过账
+     */
+    private Boolean dropshipPosted;
+    /**
+     * 直发过账生成的销售出库单
+     */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long dropshipOutId;
+    /**
+     * 直发过账生成的采购入库单，逗号分隔
+     */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String dropshipInIds;
+    /**
+     * 贸易条款
+     */
+    private String tradeTerm;
+    /**
+     * 港口
+     */
+    private String portName;
+    /**
+     * 成交币种
+     */
+    private String currency;
+    /**
+     * 汇率快照
+     */
+    private BigDecimal exchangeRate;
+    /**
+     * 付款条款
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.erp.enums.finance.ErpPaymentTermEnum}
+     */
+    private Integer paymentTerm;
+    /**
+     * 定金比例，百分比
+     */
+    private BigDecimal depositRatio;
+    /**
+     * 定金到期日
+     */
+    private LocalDateTime depositDueDate;
+    /**
+     * 尾款到期日
+     */
+    private LocalDateTime balanceDueDate;
 
 }

@@ -12,6 +12,10 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
+import cn.iocoder.yudao.module.erp.enums.common.ErpBusinessModeEnum;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseInMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
@@ -78,12 +82,15 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
     private ErpStockPeriodCloseService periodCloseService;
     @Resource
     private ErpBizNoDuplicateService bizNoDuplicateService;
+    @Resource
+    private ErpSaleOrderMapper saleOrderMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createPurchaseOrder(ErpPurchaseOrderSaveReqVO createReqVO) {
         // 1.1 校验订单项的有效性
-        List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(createReqVO.getItems());
+        List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(
+                createReqVO.getBusinessMode(), createReqVO.getItems());
         // 1.2 校验供应商
         supplierService.validateSupplier(createReqVO.getSupplierId());
         validateSupplierProducts(createReqVO.getSupplierId(), createReqVO.getItems());
@@ -101,6 +108,9 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         // 2.1 插入订单
         ErpPurchaseOrderDO purchaseOrder = BeanUtils.toBean(createReqVO, ErpPurchaseOrderDO.class, in -> in
                 .setNo(no).setStatus(ErpAuditStatus.PROCESS.getStatus()));
+        if (purchaseOrder.getBusinessMode() == null) {
+            purchaseOrder.setBusinessMode(ErpBusinessModeEnum.NORMAL.getMode());
+        }
         calculateTotalPrice(purchaseOrder, purchaseOrderItems);
         purchaseOrderMapper.insert(purchaseOrder);
         // 2.2 插入订单项
@@ -126,7 +136,12 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             accountService.validateAccount(updateReqVO.getAccountId());
         }
         // 1.4 校验订单项的有效性
-        List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(updateReqVO.getItems());
+        if (Boolean.TRUE.equals(purchaseOrder.getDropshipLocked())) {
+            validateDropshipLockedItems(purchaseOrder.getId(), updateReqVO.getItems());
+        }
+        List<ErpPurchaseOrderItemDO> purchaseOrderItems = validatePurchaseOrderItems(
+                updateReqVO.getBusinessMode() != null ? updateReqVO.getBusinessMode() : purchaseOrder.getBusinessMode(),
+                updateReqVO.getItems());
         validateSupplierProducts(updateReqVO.getSupplierId(), updateReqVO.getItems());
 
         // 2.1 更新订单
@@ -161,6 +176,13 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             throw exception(approve ? PURCHASE_ORDER_APPROVE_FAIL : PURCHASE_ORDER_PROCESS_FAIL);
         }
         periodCloseService.validateBizTimeOpen(purchaseOrder.getOrderTime());
+        if (!approve && Boolean.TRUE.equals(purchaseOrder.getFactoryDirect())
+                && purchaseOrder.getSaleOrderId() != null) {
+            ErpSaleOrderDO saleOrder = saleOrderMapper.selectById(purchaseOrder.getSaleOrderId());
+            if (saleOrder != null && Boolean.TRUE.equals(saleOrder.getDropshipPosted())) {
+                throw exception(DROPSHIP_POSTED_CANNOT_UNAPPROVE_PURCHASE);
+            }
+        }
         // 1.3 存在采购入单，无法反审核
         if (!approve && nvl(purchaseOrder.getInCount()).compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_ORDER_PROCESS_FAIL_EXISTS_IN);
@@ -181,7 +203,10 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             throw exception(approve ? PURCHASE_ORDER_APPROVE_FAIL : PURCHASE_ORDER_PROCESS_FAIL);
         }
 
-        // 3. 在途 / 释放在途。历史空仓库行跳过。
+        // 3. 在途 / 释放在途。直运跳过；历史空仓库行跳过。
+        if (ErpBusinessModeEnum.isDropship(purchaseOrder.getBusinessMode())) {
+            return;
+        }
         List<ErpPurchaseOrderItemDO> items = purchaseOrderItemMapper.selectListByOrderId(id);
         items.forEach(item -> {
             if (item.getWarehouseId() == null) {
@@ -276,13 +301,48 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
         }
     }
 
-    private List<ErpPurchaseOrderItemDO> validatePurchaseOrderItems(List<ErpPurchaseOrderSaveReqVO.Item> list) {
+    private void validateDropshipLockedItems(Long orderId, List<ErpPurchaseOrderSaveReqVO.Item> newItems) {
+        List<ErpPurchaseOrderItemDO> oldItems = purchaseOrderItemMapper.selectListByOrderId(orderId);
+        if (oldItems.size() != newItems.size()) {
+            throw exception(PURCHASE_ORDER_DROPSHIP_QTY_LOCKED);
+        }
+        Map<Long, ErpPurchaseOrderItemDO> oldMap = convertMap(oldItems, ErpPurchaseOrderItemDO::getId);
+        for (ErpPurchaseOrderSaveReqVO.Item item : newItems) {
+            if (item.getId() == null) {
+                throw exception(PURCHASE_ORDER_DROPSHIP_QTY_LOCKED);
+            }
+            ErpPurchaseOrderItemDO old = oldMap.get(item.getId());
+            if (old == null
+                    || !old.getProductId().equals(item.getProductId())
+                    || old.getCount().compareTo(item.getCount()) != 0) {
+                throw exception(PURCHASE_ORDER_DROPSHIP_QTY_LOCKED);
+            }
+        }
+    }
+
+    private List<ErpPurchaseOrderItemDO> validatePurchaseOrderItems(Integer businessMode,
+                                                                    List<ErpPurchaseOrderSaveReqVO.Item> list) {
+        boolean dropship = ErpBusinessModeEnum.isDropship(businessMode);
         list.forEach(item -> {
-            if (item.getWarehouseId() == null) {
+            if (dropship) {
+                if (item.getWarehouseId() != null) {
+                    throw exception(DROPSHIP_WAREHOUSE_FORBIDDEN_ON_ORDER);
+                }
+            } else if (item.getWarehouseId() == null) {
                 throw exception(PURCHASE_ORDER_ITEM_WAREHOUSE_REQUIRED);
             }
         });
-        warehouseService.validWarehouseList(convertSet(list, ErpPurchaseOrderSaveReqVO.Item::getWarehouseId));
+        java.util.Set<Long> warehouseIds = convertSet(list, ErpPurchaseOrderSaveReqVO.Item::getWarehouseId);
+        warehouseIds.remove(null);
+        if (CollUtil.isNotEmpty(warehouseIds)) {
+            warehouseService.validWarehouseList(warehouseIds);
+            for (Long warehouseId : warehouseIds) {
+                ErpWarehouseDO warehouse = warehouseService.getWarehouse(warehouseId);
+                if (warehouse != null && Boolean.TRUE.equals(warehouse.getDropshipFlag())) {
+                    throw exception(WAREHOUSE_DROPSHIP_FORBIDDEN_ON_NORMAL_ORDER);
+                }
+            }
+        }
         List<ErpProductDO> productList = productService.validProductList(
                 convertSet(list, ErpPurchaseOrderSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
@@ -391,6 +451,12 @@ public class ErpPurchaseOrderServiceImpl implements ErpPurchaseOrderService {
             throw exception(PURCHASE_ORDER_NOT_EXISTS);
         }
         return purchaseOrder;
+    }
+
+    @Override
+    public void updatePurchaseOrderPaymentPrice(Long id, BigDecimal paymentPrice) {
+        purchaseOrderMapper.updateById(new ErpPurchaseOrderDO().setId(id)
+                .setPaymentPrice(nvl(paymentPrice)));
     }
 
     @Override
