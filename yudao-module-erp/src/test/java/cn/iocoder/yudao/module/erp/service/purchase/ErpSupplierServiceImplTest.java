@@ -3,13 +3,18 @@ package cn.iocoder.yudao.module.erp.service.purchase;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.supplier.ErpSupplierSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
+import java.util.Collections;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,6 +79,28 @@ public class ErpSupplierServiceImplTest extends BaseMockitoUnitTest {
         supplierService.createSupplier(reqVO);
 
         verify(supplierMapper, never()).selectMaxSort();
+    }
+
+    @Test
+    public void testGetEnabledSuppliersByProductId_emptyWhenNoRelation() {
+        when(supplierProductMapper.selectListByProductId(4210L)).thenReturn(Collections.emptyList());
+
+        assertTrue(supplierService.getEnabledSuppliersByProductId(4210L).isEmpty());
+        verify(supplierMapper, never()).selectByIds(any());
+    }
+
+    @Test
+    public void testGetEnabledSuppliersByProductId_filtersDisabled() {
+        when(supplierProductMapper.selectListByProductId(4210L)).thenReturn(List.of(
+                new ErpSupplierProductDO().setSupplierId(2204L).setProductId(4210L),
+                new ErpSupplierProductDO().setSupplierId(2001L).setProductId(4210L)));
+        when(supplierMapper.selectByIds(any())).thenReturn(List.of(
+                new ErpSupplierDO().setId(2204L).setName("台州户外用品厂").setStatus(0).setSort(1),
+                new ErpSupplierDO().setId(2001L).setName("食品厂").setStatus(1).setSort(2)));
+
+        List<ErpSupplierDO> list = supplierService.getEnabledSuppliersByProductId(4210L);
+        assertEquals(1, list.size());
+        assertEquals(2204L, list.get(0).getId());
     }
 
 }

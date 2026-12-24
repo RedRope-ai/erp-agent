@@ -12,8 +12,10 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpWarehouseDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpPurchaseOrderMapper;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
@@ -91,6 +93,8 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     private ErpPurchaseOrderMapper purchaseOrderMapper;
     @Resource
     private ErpPurchaseOrderService purchaseOrderService;
+    @Resource
+    private ErpSupplierProductMapper supplierProductMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -306,6 +310,57 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
     }
 
     @Override
+    public BigDecimal getApprovedReceiptPrice(Long saleOrderId) {
+        return getApprovedReceiptPriceMap(Collections.singleton(saleOrderId))
+                .getOrDefault(saleOrderId, BigDecimal.ZERO);
+    }
+
+    @Override
+    public BigDecimal getUnpaidPrice(Long saleOrderId) {
+        ErpSaleOrderDO order = saleOrderMapper.selectById(saleOrderId);
+        if (order == null) {
+            return BigDecimal.ZERO;
+        }
+        return nvl(order.getTotalPrice()).subtract(getApprovedReceiptPrice(saleOrderId));
+    }
+
+    @Override
+    public Map<Long, BigDecimal> getApprovedReceiptPriceMap(Collection<Long> saleOrderIds) {
+        Map<Long, BigDecimal> result = new LinkedHashMap<>();
+        if (CollUtil.isEmpty(saleOrderIds)) {
+            return result;
+        }
+        List<ErpSaleOrderDO> orders = saleOrderMapper.selectByIds(saleOrderIds);
+        List<ErpSaleOutDO> outs = saleOutMapper.selectListByOrderIds(saleOrderIds);
+        Map<Long, BigDecimal> outSum = new LinkedHashMap<>();
+        for (ErpSaleOutDO out : outs) {
+            if (out.getOrderId() == null) {
+                continue;
+            }
+            outSum.merge(out.getOrderId(), nvl(out.getReceiptPrice()), BigDecimal::add);
+        }
+        for (ErpSaleOrderDO order : orders) {
+            result.put(order.getId(), nvl(order.getReceiptPrice()).add(outSum.getOrDefault(order.getId(), BigDecimal.ZERO)));
+        }
+        return result;
+    }
+
+    @Override
+    public Map<Long, BigDecimal> getUnpaidPriceMap(Collection<Long> saleOrderIds) {
+        Map<Long, BigDecimal> receivedMap = getApprovedReceiptPriceMap(saleOrderIds);
+        Map<Long, BigDecimal> unpaidMap = new LinkedHashMap<>();
+        if (CollUtil.isEmpty(saleOrderIds)) {
+            return unpaidMap;
+        }
+        List<ErpSaleOrderDO> orders = saleOrderMapper.selectByIds(saleOrderIds);
+        for (ErpSaleOrderDO order : orders) {
+            unpaidMap.put(order.getId(), nvl(order.getTotalPrice())
+                    .subtract(receivedMap.getOrDefault(order.getId(), BigDecimal.ZERO)));
+        }
+        return unpaidMap;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void closeSaleOrder(Long id) {
         ErpSaleOrderDO order = validateSaleOrder(id);
@@ -364,6 +419,19 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         return remain;
     }
 
+    private void validateDropshipSupplierProduct(ErpSaleOrderSaveReqVO.Item item, ErpProductDO product) {
+        String productName = product != null && product.getName() != null
+                ? product.getName() : String.valueOf(item.getProductId());
+        List<ErpSupplierProductDO> relations = supplierProductMapper.selectListByProductId(item.getProductId());
+        java.util.Set<Long> factories = convertSet(relations, ErpSupplierProductDO::getSupplierId);
+        if (CollUtil.isEmpty(factories)) {
+            throw exception(DROPSHIP_ITEM_SUPPLIER_PRODUCT_EMPTY, productName);
+        }
+        if (!factories.contains(item.getSupplierId())) {
+            throw exception(DROPSHIP_ITEM_SUPPLIER_PRODUCT_MISMATCH, productName);
+        }
+    }
+
     private List<ErpSaleOrderItemDO> validateSaleOrderItems(Integer businessMode,
                                                             List<ErpSaleOrderSaveReqVO.Item> list) {
         boolean dropship = ErpBusinessModeEnum.isDropship(businessMode);
@@ -393,6 +461,9 @@ public class ErpSaleOrderServiceImpl implements ErpSaleOrderService {
         List<ErpProductDO> productList = productService.validProductList(
                 convertSet(list, ErpSaleOrderSaveReqVO.Item::getProductId));
         Map<Long, ErpProductDO> productMap = convertMap(productList, ErpProductDO::getId);
+        if (dropship) {
+            list.forEach(item -> validateDropshipSupplierProduct(item, productMap.get(item.getProductId())));
+        }
         // 2. 转化为 ErpSaleOrderItemDO 列表
         return convertList(list, o -> BeanUtils.toBean(o, ErpSaleOrderItemDO.class, item -> {
             item.setProductUnitId(productMap.get(item.getProductId()).getUnitId());

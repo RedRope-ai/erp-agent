@@ -3,9 +3,11 @@ package cn.iocoder.yudao.module.erp.service.sale;
 import cn.iocoder.yudao.framework.test.core.ut.BaseMockitoUnitTest;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.order.ErpSaleOrderSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierProductDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.dal.mysql.purchase.ErpSupplierProductMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOrderMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.sale.ErpSaleOutMapper;
@@ -28,6 +30,8 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.DROPSHIP_ITEM_SUPPLIER_PRODUCT_EMPTY;
+import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.DROPSHIP_ITEM_SUPPLIER_PRODUCT_MISMATCH;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.DROPSHIP_SALE_ACCOUNT_REQUIRED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_ACCOUNT_REQUIRED;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.SALE_ORDER_CLOSE_FAIL_EXISTS_UNAPPROVED_OUT;
@@ -69,6 +73,8 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
     private ErpOrderMilestoneService milestoneService;
     @Mock
     private ErpAccountService accountService;
+    @Mock
+    private ErpSupplierProductMapper supplierProductMapper;
 
     @Test
     public void testCreateSaleOrder_dropshipAccountRequired() {
@@ -85,6 +91,8 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
         reqVO.setItems(List.of(item));
         when(productService.validProductList(any())).thenReturn(List.of(
                 new ErpProductDO().setId(100L).setUnitId(1L)));
+        when(supplierProductMapper.selectListByProductId(100L)).thenReturn(List.of(
+                new ErpSupplierProductDO().setProductId(100L).setSupplierId(5L)));
 
         assertServiceException(() -> saleOrderService.createSaleOrder(reqVO), SALE_ORDER_ACCOUNT_REQUIRED);
         verify(accountService, never()).validateAccount(any());
@@ -318,6 +326,59 @@ public class ErpSaleOrderServiceImplTest extends BaseMockitoUnitTest {
 
         verify(stockService).reserve(eq(100L), eq(2L), eq(new BigDecimal("5")));
         verify(milestoneService, never()).initForDropshipSale(any());
+    }
+
+    @Test
+    public void testGetUnpaidPrice_subtractsOrderAndOutReceipts() {
+        ErpSaleOrderDO order = new ErpSaleOrderDO().setId(1L)
+                .setTotalPrice(new BigDecimal("17500")).setReceiptPrice(new BigDecimal("5250"));
+        when(saleOrderMapper.selectById(1L)).thenReturn(order);
+        when(saleOrderMapper.selectByIds(any())).thenReturn(List.of(order));
+        when(saleOutMapper.selectListByOrderIds(any())).thenReturn(List.of(
+                new ErpSaleOutDO().setOrderId(1L).setReceiptPrice(BigDecimal.ZERO)));
+
+        assertEquals(0, new BigDecimal("12250").compareTo(saleOrderService.getUnpaidPrice(1L)));
+    }
+
+    @Test
+    public void testCreateSaleOrder_dropshipSupplierProductEmpty() {
+        ErpSaleOrderSaveReqVO reqVO = dropshipSaveReq(2001L);
+        when(productService.validProductList(any())).thenReturn(List.of(
+                new ErpProductDO().setId(100L).setUnitId(1L).setName("户外折叠椅")));
+        when(supplierProductMapper.selectListByProductId(100L)).thenReturn(Collections.emptyList());
+
+        assertServiceException(() -> saleOrderService.createSaleOrder(reqVO),
+                DROPSHIP_ITEM_SUPPLIER_PRODUCT_EMPTY, "户外折叠椅");
+        verify(saleOrderMapper, never()).insert(any(ErpSaleOrderDO.class));
+    }
+
+    @Test
+    public void testCreateSaleOrder_dropshipSupplierMismatch() {
+        ErpSaleOrderSaveReqVO reqVO = dropshipSaveReq(2001L);
+        when(productService.validProductList(any())).thenReturn(List.of(
+                new ErpProductDO().setId(100L).setUnitId(1L).setName("户外折叠椅")));
+        when(supplierProductMapper.selectListByProductId(100L)).thenReturn(List.of(
+                new ErpSupplierProductDO().setProductId(100L).setSupplierId(2204L)));
+
+        assertServiceException(() -> saleOrderService.createSaleOrder(reqVO),
+                DROPSHIP_ITEM_SUPPLIER_PRODUCT_MISMATCH, "户外折叠椅");
+        verify(saleOrderMapper, never()).insert(any(ErpSaleOrderDO.class));
+    }
+
+    private static ErpSaleOrderSaveReqVO dropshipSaveReq(Long supplierId) {
+        ErpSaleOrderSaveReqVO reqVO = new ErpSaleOrderSaveReqVO();
+        reqVO.setCustomerId(1L);
+        reqVO.setAccountId(7L);
+        reqVO.setOrderTime(LocalDateTime.now());
+        reqVO.setBusinessMode(ErpBusinessModeEnum.DROPSHIP.getMode());
+        ErpSaleOrderSaveReqVO.Item item = new ErpSaleOrderSaveReqVO.Item();
+        item.setProductId(100L);
+        item.setProductUnitId(1L);
+        item.setProductPrice(BigDecimal.TEN);
+        item.setCount(BigDecimal.ONE);
+        item.setSupplierId(supplierId);
+        reqVO.setItems(List.of(item));
+        return reqVO;
     }
 
 }

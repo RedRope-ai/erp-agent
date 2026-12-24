@@ -102,8 +102,16 @@
         :formatter="dateFormatter"
         width="180px"
       />
-      <el-table-column label="操作" align="center" width="110">
+      <el-table-column label="操作" align="center" width="180">
         <template #default="scope">
+          <el-button
+            link
+            type="primary"
+            @click="openSupplierList(scope.row)"
+            v-hasPermi="['erp:supplier:query']"
+          >
+            供货工厂
+          </el-button>
           <el-button
             link
             type="primary"
@@ -134,6 +142,7 @@
 
   <!-- 表单弹窗：添加/修改 -->
   <ProductForm ref="formRef" @success="getList" />
+  <ProductSupplierList ref="supplierListRef" />
   <!-- Excel 导入弹窗 -->
   <ExcelImportForm
     ref="importFormRef"
@@ -151,6 +160,7 @@ import download from '@/utils/download'
 import { ProductApi, ProductVO } from '@/api/erp/product/product'
 import { ProductCategoryApi, ProductCategoryVO } from '@/api/erp/product/category'
 import ProductForm from './ProductForm.vue'
+import ProductSupplierList from './components/ProductSupplierList.vue'
 import { DICT_TYPE } from '@/utils/dict'
 import { defaultProps, handleTree } from '@/utils/tree'
 import { erpPriceTableColumnFormatter } from '@/utils'
@@ -200,8 +210,12 @@ const resetQuery = () => {
 
 /** 添加/修改操作 */
 const formRef = ref()
+const supplierListRef = ref<InstanceType<typeof ProductSupplierList>>()
 const openForm = (type: string, id?: number) => {
   formRef.value.open(type, id)
+}
+const openSupplierList = (row: ProductVO) => {
+  supplierListRef.value?.open(row)
 }
 
 /** Excel 导入 */

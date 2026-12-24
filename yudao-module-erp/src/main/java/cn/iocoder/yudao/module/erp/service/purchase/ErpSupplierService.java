@@ -128,6 +128,11 @@ public interface ErpSupplierService {
     Map<Long, Integer> getSupplierProductCountMap(Collection<Long> supplierIds);
 
     /**
+     * 按产品查启用中的供货供应商。产品未维护任何供货关系时返回空列表，不回落成全量供应商。
+     */
+    List<ErpSupplierDO> getEnabledSuppliersByProductId(Long productId);
+
+    /**
      * 获得下一个排序值（当前最大排序 + 1；无记录时为 1）
      */
     Integer getNextSort();

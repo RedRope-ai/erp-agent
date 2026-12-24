@@ -94,6 +94,9 @@ public class ErpFinanceReceiptRespVO {
         @Schema(description = "业务编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "11756")
         private Long bizId;
 
+        @Schema(description = "关联销售订单编号（定金挂订单时等于 bizId）")
+        private Long orderId;
+
         @Schema(description = "业务单号", requiredMode = Schema.RequiredMode.REQUIRED, example = "11756")
         private String bizNo;
 
@@ -102,6 +105,9 @@ public class ErpFinanceReceiptRespVO {
 
         @Schema(description = "已收金额，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "10000")
         private BigDecimal receiptedPrice;
+
+        @Schema(description = "订单未收余额，单位：元")
+        private BigDecimal unpaidPrice;
 
         @Schema(description = "本次收款，单位：分", requiredMode = Schema.RequiredMode.REQUIRED, example = "10000")
         @NotNull(message = "本次收款不能为空")

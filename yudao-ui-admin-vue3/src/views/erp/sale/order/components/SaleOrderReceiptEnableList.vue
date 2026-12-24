@@ -24,9 +24,15 @@
           :formatter="erpPriceTableColumnFormatter"
         />
         <el-table-column
-          label="已收（挂订单）"
+          label="已收合计"
           align="center"
-          prop="receiptPrice"
+          prop="totalReceiptPrice"
+          :formatter="erpPriceTableColumnFormatter"
+        />
+        <el-table-column
+          label="未收"
+          align="center"
+          prop="unpaidPrice"
           :formatter="erpPriceTableColumnFormatter"
         />
       </el-table>
@@ -87,7 +93,7 @@ const getList = async () => {
   loading.value = true
   try {
     const data = await SaleOrderApi.getSaleOrderPage(queryParams)
-    list.value = data.list
+    list.value = (data.list || []).filter((row) => Number(row.unpaidPrice ?? 0) > 0)
     total.value = data.total
   } finally {
     loading.value = false

@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,8 +44,14 @@ public interface ErpSaleOutMapper extends BaseMapperX<ErpSaleOutDO> {
             query.apply("t.receipt_price = t.total_price");
         }
         if (Boolean.TRUE.equals(reqVO.getReceiptEnable())) {
+            // 有销售订单：按订单未收（含挂订单定金）；无订单：按本出库单未收
             query.eq(ErpSaleOutDO::getStatus, ErpAuditStatus.APPROVE.getStatus())
-                    .apply("t.receipt_price < t.total_price");
+                    .apply("(CASE WHEN t.order_id IS NULL THEN t.receipt_price < t.total_price "
+                            + "ELSE IFNULL((SELECT IFNULL(o.total_price, 0) - IFNULL(o.receipt_price, 0) "
+                            + "- IFNULL((SELECT SUM(IFNULL(x.receipt_price, 0)) FROM erp_sale_out x "
+                            + "WHERE x.order_id = t.order_id AND x.deleted = 0 AND x.tenant_id = t.tenant_id), 0) "
+                            + "FROM erp_sale_order o WHERE o.id = t.order_id AND o.deleted = 0 AND o.tenant_id = t.tenant_id), 0) > 0 "
+                            + "END)");
         }
         if (reqVO.getWarehouseId() != null || reqVO.getProductId() != null) {
             query.leftJoin(ErpSaleOutItemDO.class, ErpSaleOutItemDO::getOutId, ErpSaleOutDO::getId)
@@ -66,6 +73,10 @@ public interface ErpSaleOutMapper extends BaseMapperX<ErpSaleOutDO> {
 
     default List<ErpSaleOutDO> selectListByOrderId(Long orderId) {
         return selectList(ErpSaleOutDO::getOrderId, orderId);
+    }
+
+    default List<ErpSaleOutDO> selectListByOrderIds(Collection<Long> orderIds) {
+        return selectList(ErpSaleOutDO::getOrderId, orderIds);
     }
 
     default List<ErpSaleOutDO> selectListByOrderIdAndStatus(Long orderId, Integer status) {

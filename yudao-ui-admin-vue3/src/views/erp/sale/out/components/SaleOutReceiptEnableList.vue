@@ -85,17 +85,27 @@
           prop="totalPrice"
           :formatter="erpPriceTableColumnFormatter"
         />
-        <el-table-column
-          label="已收金额"
-          align="center"
-          prop="receiptPrice"
-          :formatter="erpPriceTableColumnFormatter"
-        />
+        <el-table-column label="已收金额" align="center">
+          <template #default="scope">
+            {{
+              erpPriceInputFormatter(scope.row.totalReceiptPrice ?? scope.row.receiptPrice ?? 0)
+            }}
+          </template>
+        </el-table-column>
         <el-table-column label="未收金额" align="center">
           <template #default="scope">
-            <span v-if="scope.row.receiptPrice === scope.row.totalPrice">0</span>
+            <span
+              v-if="
+                Number(scope.row.unpaidPrice ?? scope.row.totalPrice - (scope.row.receiptPrice ?? 0)) === 0
+              "
+              >0</span
+            >
             <el-tag type="danger" v-else>
-              {{ erpPriceInputFormatter(scope.row.totalPrice - scope.row.receiptPrice) }}
+              {{
+                erpPriceInputFormatter(
+                  scope.row.unpaidPrice ?? scope.row.totalPrice - (scope.row.receiptPrice ?? 0)
+                )
+              }}
             </el-tag>
           </template>
         </el-table-column>
@@ -177,7 +187,7 @@ const getList = async () => {
   loading.value = true
   try {
     const data = await SaleOutApi.getSaleOutPage(queryParams)
-    list.value = data.list
+    list.value = (data.list || []).filter((row) => Number(row.unpaidPrice ?? 0) > 0)
     total.value = data.total
   } finally {
     loading.value = false

@@ -55,8 +55,14 @@ public class ErpSaleOutRespVO {
     @Schema(description = "最终合计价格", requiredMode = Schema.RequiredMode.REQUIRED, example = "24906")
     @ExcelProperty("最终合计价格")
     private BigDecimal totalPrice;
-    @Schema(description = "已收款金额，单位：元", requiredMode = Schema.RequiredMode.REQUIRED, example = "7127")
+    @Schema(description = "已收款金额（挂本出库单），单位：元", requiredMode = Schema.RequiredMode.REQUIRED, example = "7127")
     private BigDecimal receiptPrice;
+
+    @Schema(description = "订单已收合计（挂订单+挂出库已审收款）")
+    private BigDecimal totalReceiptPrice;
+
+    @Schema(description = "订单未收余额")
+    private BigDecimal unpaidPrice;
 
     @Schema(description = "合计产品价格，单位：元", requiredMode = Schema.RequiredMode.REQUIRED, example = "7127")
     private BigDecimal totalProductPrice;

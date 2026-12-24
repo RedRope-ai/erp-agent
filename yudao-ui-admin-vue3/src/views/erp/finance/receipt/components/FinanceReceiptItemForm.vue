@@ -138,31 +138,57 @@ const handleOpenSaleOrder = () => {
   }
   saleOrderReceiptEnableListRef.value.open(props.customerId)
 }
+const unpaidOf = (row: { unpaidPrice?: number; totalPrice?: number; totalReceiptPrice?: number; receiptPrice?: number }) => {
+  if (row.unpaidPrice != null) {
+    return Number(row.unpaidPrice)
+  }
+  const received = Number(row.totalReceiptPrice ?? row.receiptPrice ?? 0)
+  return Number(row.totalPrice ?? 0) - received
+}
+
 const handleAddSaleOrder = (rows: SaleOrderVO[]) => {
   rows.forEach((row) => {
-    const receipted = row.receiptPrice ?? 0
-    const deposit = row.depositPrice ?? row.totalPrice
+    const receipted = Number(row.totalReceiptPrice ?? row.receiptPrice ?? 0)
+    const unpaid = Math.max(unpaidOf(row), 0)
+    if (unpaid <= 0) {
+      return
+    }
+    const depositRemain = Math.max(Number(row.depositPrice ?? 0) - Number(row.receiptPrice ?? 0), 0)
+    const suggested =
+      row.depositPrice != null && Number(row.depositPrice) > 0
+        ? Math.min(depositRemain, unpaid)
+        : unpaid
     formData.value.push({
       bizId: row.id,
       bizType: ErpBizType.SALE_ORDER,
       bizNo: row.no,
+      orderId: row.id,
       totalPrice: row.totalPrice,
       receiptedPrice: receipted,
-      receiptPrice: Math.max(deposit - receipted, 0)
+      unpaidPrice: unpaid,
+      receiptPrice: suggested
     })
   })
 }
 
 const handleAddSaleOut = (rows: SaleOutVO[]) => {
   rows.forEach((row) => {
-    const receiptPrice = (row as SaleOutVO & { receiptPrice: number }).receiptPrice
+    const docReceived = Number(row.receiptPrice ?? 0)
+    const receipted = Number(row.totalReceiptPrice ?? docReceived)
+    const unpaid = Math.max(unpaidOf(row), 0)
+    if (unpaid <= 0) {
+      return
+    }
+    const docRemain = Number(row.totalPrice ?? 0) - docReceived
     formData.value.push({
       bizId: row.id,
       bizType: ErpBizType.SALE_OUT,
       bizNo: row.no,
+      orderId: row.orderId,
       totalPrice: row.totalPrice,
-      receiptedPrice: receiptPrice,
-      receiptPrice: row.totalPrice - receiptPrice
+      receiptedPrice: receipted,
+      unpaidPrice: unpaid,
+      receiptPrice: Math.max(Math.min(docRemain, unpaid), 0)
     })
   })
 }
@@ -196,8 +222,47 @@ const handleDelete = (index: number) => {
 }
 
 /** 表单校验 */
-const validate = () => {
-  return formRef.value.validate()
+const validate = async () => {
+  await formRef.value.validate()
+  const collectRows = formData.value.filter(
+    (row) => row.bizType === ErpBizType.SALE_ORDER || row.bizType === ErpBizType.SALE_OUT
+  )
+  if (collectRows.length) {
+    const collectSum = collectRows.reduce((sum, row) => sum + Number(row.receiptPrice ?? 0), 0)
+    if (collectSum <= 0.001) {
+      message.error('本次收款合计必须大于 0，不能保存空收款单')
+      return Promise.reject(new Error('receipt amount must be positive'))
+    }
+    if (collectRows.some((row) => row.unpaidPrice != null && Number(row.unpaidPrice) <= 0.001)) {
+      message.error('单据已结清（未收余额为 0），不能再收款')
+      return Promise.reject(new Error('receipt biz settled'))
+    }
+  }
+  const extraByOrder = new Map<number, { extra: number; unpaid: number }>()
+  for (const row of formData.value) {
+    const amount = Number(row.receiptPrice ?? 0)
+    if (amount <= 0) {
+      continue
+    }
+    const orderId = Number(row.orderId ?? (row.bizType === ErpBizType.SALE_ORDER ? row.bizId : 0))
+    if (!orderId) {
+      continue
+    }
+    if (row.unpaidPrice == null) {
+      continue
+    }
+    const cur = extraByOrder.get(orderId) ?? { extra: 0, unpaid: Number(row.unpaidPrice) }
+    cur.extra += amount
+    extraByOrder.set(orderId, cur)
+  }
+  for (const { extra, unpaid } of extraByOrder.values()) {
+    if (extra - unpaid > 0.001) {
+      message.error(
+        `本次收款(${extra.toFixed(2)})超过未收余额(${unpaid.toFixed(2)})，不允许超收`
+      )
+      return Promise.reject(new Error('receipt exceed unpaid'))
+    }
+  }
 }
 defineExpose({ validate })
 </script>

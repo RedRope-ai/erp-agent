@@ -49,9 +49,12 @@ export const SupplierApi = {
     return await request.get({ url: `/erp/supplier/page`, params })
   },
 
-  // 获得供应商精简列表
-  getSupplierSimpleList: async () => {
-    return await request.get({ url: `/erp/supplier/simple-list` })
+  // 获得供应商精简列表；传 productId 时只返回供应该产品的供应商，未维护则空数组
+  getSupplierSimpleList: async (productId?: number) => {
+    return await request.get({
+      url: `/erp/supplier/simple-list`,
+      params: productId != null ? { productId } : {}
+    })
   },
 
   // 查询供应商详情

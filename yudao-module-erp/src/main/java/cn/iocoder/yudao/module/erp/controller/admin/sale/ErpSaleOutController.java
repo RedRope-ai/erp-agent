@@ -13,11 +13,13 @@ import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutPageRe
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutRespVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.stock.ErpStockDO;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
@@ -50,6 +52,8 @@ public class ErpSaleOutController {
 
     @Resource
     private ErpSaleOutService saleOutService;
+    @Resource
+    private ErpSaleOrderService saleOrderService;
     @Resource
     private ErpStockService stockService;
     @Resource
@@ -106,14 +110,16 @@ public class ErpSaleOutController {
         List<ErpSaleOutItemDO> saleOutItemList = saleOutService.getSaleOutItemListByOutId(id);
         Map<Long, ErpProductRespVO> productMap = productService.getProductVOMap(
                 convertSet(saleOutItemList, ErpSaleOutItemDO::getProductId));
-        return success(BeanUtils.toBean(saleOut, ErpSaleOutRespVO.class, saleOutVO ->
+        return success(BeanUtils.toBean(saleOut, ErpSaleOutRespVO.class, saleOutVO -> {
                 saleOutVO.setItems(BeanUtils.toBean(saleOutItemList, ErpSaleOutRespVO.Item.class, item -> {
                     ErpStockDO stock = stockService.getStock(item.getProductId(), item.getWarehouseId());
                     item.setStockCount(stock != null ? stock.getCount() : BigDecimal.ZERO);
                     MapUtils.findAndThen(productMap, item.getProductId(), product -> item.setProductName(product.getName())
                             .setProductBarCode(product.getBarCode()).setProductUnitName(product.getUnitName())
                             .setBatchEnabled(product.getBatchEnabled()).setSerialEnabled(product.getSerialEnabled()));
-                }))));
+                }));
+                fillSaleOutFinance(saleOutVO);
+        }));
     }
 
     @GetMapping("/page")
@@ -153,6 +159,10 @@ public class ErpSaleOutController {
         // 1.4 管理员信息
         Map<Long, AdminUserRespDTO> userMap = adminUserApi.getUserMap(
                 convertSet(pageResult.getList(), stockOut -> Long.parseLong(stockOut.getCreator())));
+        java.util.Set<Long> orderIds = convertSet(pageResult.getList(), ErpSaleOutDO::getOrderId);
+        orderIds.remove(null);
+        Map<Long, BigDecimal> receivedMap = saleOrderService.getApprovedReceiptPriceMap(orderIds);
+        Map<Long, BigDecimal> unpaidMap = saleOrderService.getUnpaidPriceMap(orderIds);
         // 2. 开始拼接
         return BeanUtils.toBean(pageResult, ErpSaleOutRespVO.class, saleOut -> {
             saleOut.setItems(BeanUtils.toBean(saleOutItemMap.get(saleOut.getId()), ErpSaleOutRespVO.Item.class,
@@ -162,7 +172,30 @@ public class ErpSaleOutController {
             saleOut.setProductNames(CollUtil.join(saleOut.getItems(), "，", ErpSaleOutRespVO.Item::getProductName));
             MapUtils.findAndThen(customerMap, saleOut.getCustomerId(), supplier -> saleOut.setCustomerName(supplier.getName()));
             MapUtils.findAndThen(userMap, Long.parseLong(saleOut.getCreator()), user -> saleOut.setCreatorName(user.getNickname()));
+            if (saleOut.getOrderId() != null) {
+                saleOut.setTotalReceiptPrice(receivedMap.getOrDefault(saleOut.getOrderId(), BigDecimal.ZERO));
+                saleOut.setUnpaidPrice(unpaidMap.getOrDefault(saleOut.getOrderId(), BigDecimal.ZERO));
+            } else {
+                fillSaleOutFinance(saleOut);
+            }
         });
+    }
+
+    private void fillSaleOutFinance(ErpSaleOutRespVO saleOut) {
+        if (saleOut.getOrderId() == null) {
+            BigDecimal received = saleOut.getReceiptPrice() != null ? saleOut.getReceiptPrice() : BigDecimal.ZERO;
+            saleOut.setTotalReceiptPrice(received);
+            BigDecimal total = saleOut.getTotalPrice() != null ? saleOut.getTotalPrice() : BigDecimal.ZERO;
+            saleOut.setUnpaidPrice(total.subtract(received));
+            return;
+        }
+        ErpSaleOrderDO order = saleOrderService.getSaleOrder(saleOut.getOrderId());
+        BigDecimal received = saleOrderService.getApprovedReceiptPrice(saleOut.getOrderId());
+        saleOut.setTotalReceiptPrice(received);
+        BigDecimal total = order != null && order.getTotalPrice() != null
+                ? order.getTotalPrice()
+                : (saleOut.getTotalPrice() != null ? saleOut.getTotalPrice() : BigDecimal.ZERO);
+        saleOut.setUnpaidPrice(total.subtract(received));
     }
 
 }

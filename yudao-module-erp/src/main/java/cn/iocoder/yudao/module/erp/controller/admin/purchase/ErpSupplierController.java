@@ -117,11 +117,17 @@ public class ErpSupplierController {
     }
 
     @GetMapping("/simple-list")
-    @Operation(summary = "获得供应商精简列表", description = "只包含被开启的供应商，主要用于前端的下拉选项")
-    public CommonResult<List<ErpSupplierRespVO>> getSupplierSimpleList() {
-        List<ErpSupplierDO> list = supplierService.getSupplierListByStatus(CommonStatusEnum.ENABLE.getStatus());
+    @Operation(summary = "获得供应商精简列表", description = "只包含被开启的供应商；传 productId 时只返回供应该产品的供应商，未维护关系则返回空")
+    @Parameter(name = "productId", description = "产品编号，传了则按供货关系过滤")
+    public CommonResult<List<ErpSupplierRespVO>> getSupplierSimpleList(
+            @RequestParam(value = "productId", required = false) Long productId) {
+        List<ErpSupplierDO> list = productId != null
+                ? supplierService.getEnabledSuppliersByProductId(productId)
+                : supplierService.getSupplierListByStatus(CommonStatusEnum.ENABLE.getStatus());
         return success(convertList(list, supplier -> new ErpSupplierRespVO()
-                .setId(supplier.getId()).setName(supplier.getName()).setSupplierType(supplier.getSupplierType())));
+                .setId(supplier.getId()).setName(supplier.getName())
+                .setSupplierType(supplier.getSupplierType())
+                .setContact(supplier.getContact()).setMobile(supplier.getMobile())));
     }
 
     @GetMapping("/export-excel")

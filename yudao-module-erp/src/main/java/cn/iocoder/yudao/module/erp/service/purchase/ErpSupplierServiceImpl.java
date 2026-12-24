@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
 
@@ -163,6 +164,35 @@ public class ErpSupplierServiceImpl implements ErpSupplierService {
         return supplierProductMapper.selectListBySupplierIds(supplierIds).stream()
                 .collect(Collectors.groupingBy(ErpSupplierProductDO::getSupplierId,
                         Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
+    }
+
+    @Override
+    public List<ErpSupplierDO> getEnabledSuppliersByProductId(Long productId) {
+        if (productId == null) {
+            return Collections.emptyList();
+        }
+        List<ErpSupplierProductDO> relations = supplierProductMapper.selectListByProductId(productId);
+        if (CollUtil.isEmpty(relations)) {
+            return Collections.emptyList();
+        }
+        Map<Long, ErpSupplierDO> supplierMap = convertMap(
+                getSupplierList(convertSet(relations, ErpSupplierProductDO::getSupplierId)),
+                ErpSupplierDO::getId);
+        List<ErpSupplierDO> result = new ArrayList<>();
+        for (ErpSupplierProductDO relation : relations) {
+            ErpSupplierDO supplier = supplierMap.get(relation.getSupplierId());
+            if (supplier == null || CommonStatusEnum.isDisable(supplier.getStatus())) {
+                continue;
+            }
+            result.add(supplier);
+        }
+        result.sort((a, b) -> {
+            int sort = Integer.compare(
+                    a.getSort() != null ? a.getSort() : Integer.MAX_VALUE,
+                    b.getSort() != null ? b.getSort() : Integer.MAX_VALUE);
+            return sort != 0 ? sort : Long.compare(a.getId(), b.getId());
+        });
+        return result;
     }
 
     @Override

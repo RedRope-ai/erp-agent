@@ -34,11 +34,14 @@ import org.springframework.validation.annotation.Validated;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.module.erp.util.ErpNumberUtils.amount;
 
 // TODO 芋艿：记录操作日志
 
@@ -85,6 +88,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         // 1.1 校验订单项的有效性
         List<ErpFinanceReceiptItemDO> receiptItems = validateFinanceReceiptItems(
                 createReqVO.getCustomerId(), createReqVO.getItems());
+        validateReceiptCollectable(receiptItems);
+        validateReceiptNotExceedUnpaid(receiptItems);
         // 1.2 校验客户
         customerService.validateCustomer(createReqVO.getCustomerId());
         // 1.3 校验结算账户
@@ -136,6 +141,8 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         // 1.5 校验收款单项的有效性
         List<ErpFinanceReceiptItemDO> receiptItems = validateFinanceReceiptItems(
                 updateReqVO.getCustomerId(), updateReqVO.getItems());
+        validateReceiptCollectable(receiptItems);
+        validateReceiptNotExceedUnpaid(receiptItems);
 
         // 2.1 更新收款单
         ErpFinanceReceiptDO updateObj = BeanUtils.toBean(updateReqVO, ErpFinanceReceiptDO.class);
@@ -160,6 +167,11 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
         if (receipt.getStatus().equals(status)) {
             throw exception(approve ? FINANCE_RECEIPT_APPROVE_FAIL : FINANCE_RECEIPT_PROCESS_FAIL);
         }
+        List<ErpFinanceReceiptItemDO> receiptItems = financeReceiptItemMapper.selectListByReceiptId(id);
+        if (approve) {
+            validateReceiptCollectable(receiptItems);
+            validateReceiptNotExceedUnpaid(receiptItems);
+        }
 
         // 2. 更新状态
         int updateCount = financeReceiptMapper.updateByIdAndStatus(id, receipt.getStatus(),
@@ -168,7 +180,77 @@ public class ErpFinanceReceiptServiceImpl implements ErpFinanceReceiptService {
             throw exception(approve ? FINANCE_RECEIPT_APPROVE_FAIL : FINANCE_RECEIPT_PROCESS_FAIL);
         }
         // 审核/反审后按已审收款重算已收
-        updateSalePrice(financeReceiptItemMapper.selectListByReceiptId(id));
+        updateSalePrice(receiptItems);
+    }
+
+    /**
+     * 挂销售订单/出库单时：本次收款合计必须大于 0，且对应订单未收余额必须大于 0。纯退货负向收款不受此限制。
+     */
+    void validateReceiptCollectable(List<ErpFinanceReceiptItemDO> items) {
+        if (CollUtil.isEmpty(items)) {
+            throw exception(FINANCE_RECEIPT_PRICE_MUST_POSITIVE);
+        }
+        BigDecimal itemSum = BigDecimal.ZERO;
+        boolean hasCollect = false;
+        for (ErpFinanceReceiptItemDO item : items) {
+            itemSum = itemSum.add(item.getReceiptPrice() != null ? item.getReceiptPrice() : BigDecimal.ZERO);
+            if (ErpBizTypeEnum.SALE_ORDER.getType().equals(item.getBizType())
+                    || ErpBizTypeEnum.SALE_OUT.getType().equals(item.getBizType())) {
+                hasCollect = true;
+            }
+        }
+        if (hasCollect) {
+            if (itemSum.compareTo(BigDecimal.ZERO) <= 0) {
+                throw exception(FINANCE_RECEIPT_PRICE_MUST_POSITIVE);
+            }
+            for (ErpFinanceReceiptItemDO item : items) {
+                Long orderId = resolveReceiptOrderId(item);
+                if (orderId == null) {
+                    continue;
+                }
+                if (saleOrderService.getUnpaidPrice(orderId).compareTo(BigDecimal.ZERO) <= 0) {
+                    throw exception(FINANCE_RECEIPT_BIZ_SETTLED);
+                }
+            }
+        } else if (itemSum.compareTo(BigDecimal.ZERO) == 0) {
+            throw exception(FINANCE_RECEIPT_PRICE_MUST_POSITIVE);
+        }
+    }
+
+    private Long resolveReceiptOrderId(ErpFinanceReceiptItemDO item) {
+        if (ErpBizTypeEnum.SALE_ORDER.getType().equals(item.getBizType())) {
+            return item.getBizId();
+        }
+        if (ErpBizTypeEnum.SALE_OUT.getType().equals(item.getBizType()) && item.getBizId() != null) {
+            ErpSaleOutDO saleOut = saleOutService.getSaleOut(item.getBizId());
+            return saleOut != null ? saleOut.getOrderId() : null;
+        }
+        return null;
+    }
+
+    /**
+     * 挂订单 + 挂出库的本次收款合计，不得超过该销售订单未收余额（已收含两种入口的已审收款，草稿不计）。
+     */
+    void validateReceiptNotExceedUnpaid(List<ErpFinanceReceiptItemDO> items) {
+        if (CollUtil.isEmpty(items)) {
+            return;
+        }
+        Map<Long, BigDecimal> extraByOrder = new LinkedHashMap<>();
+        for (ErpFinanceReceiptItemDO item : items) {
+            if (item.getReceiptPrice() == null || item.getReceiptPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            Long orderId = resolveReceiptOrderId(item);
+            if (orderId != null) {
+                extraByOrder.merge(orderId, item.getReceiptPrice(), BigDecimal::add);
+            }
+        }
+        extraByOrder.forEach((orderId, extra) -> {
+            BigDecimal unpaid = saleOrderService.getUnpaidPrice(orderId);
+            if (extra.compareTo(unpaid) > 0) {
+                throw exception(FINANCE_RECEIPT_PRICE_EXCEED_UNPAID, amount(extra), amount(unpaid));
+            }
+        });
     }
 
     private List<ErpFinanceReceiptItemDO> validateFinanceReceiptItems(

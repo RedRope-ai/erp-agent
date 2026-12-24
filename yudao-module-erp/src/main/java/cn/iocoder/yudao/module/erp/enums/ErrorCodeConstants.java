@@ -212,6 +212,9 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode FINANCE_RECEIPT_APPROVE_FAIL = new ErrorCode(1_030_602_003, "审核失败，只有未审核的收款单才能审核");
     ErrorCode FINANCE_RECEIPT_NO_EXISTS = new ErrorCode(1_030_602_004, "生成收款单号失败，请重新提交");
     ErrorCode FINANCE_RECEIPT_UPDATE_FAIL_APPROVE = new ErrorCode(1_030_602_005, "收款单({})已审核，无法修改");
+    ErrorCode FINANCE_RECEIPT_PRICE_EXCEED_UNPAID = new ErrorCode(1_030_602_006, "本次收款({})超过未收余额({})，不允许超收");
+    ErrorCode FINANCE_RECEIPT_PRICE_MUST_POSITIVE = new ErrorCode(1_030_602_007, "本次收款合计必须大于 0，不能保存空收款单");
+    ErrorCode FINANCE_RECEIPT_BIZ_SETTLED = new ErrorCode(1_030_602_008, "单据已结清（未收余额为 0），不能再收款");
 
     // ========== ERP 直运 1-030-411-000 ==========
     ErrorCode DROPSHIP_WAREHOUSE_NOT_EXISTS = new ErrorCode(1_030_411_000, "未配置直发仓，无法直发过账");
@@ -231,6 +234,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode DROPSHIP_POSTED_CANNOT_UNAPPROVE_PURCHASE = new ErrorCode(1_030_411_014, "销售订单已直发过账，不能反审工厂直发采购单");
     ErrorCode DROPSHIP_SALE_ACCOUNT_REQUIRED = new ErrorCode(1_030_411_015, "该订单未选择结算账户，请先补充");
     ErrorCode SALE_ORDER_MILESTONE_NOT_APPROVE = new ErrorCode(1_030_411_016, "订单尚未审批，不能维护跟单节点");
+    ErrorCode DROPSHIP_ITEM_SUPPLIER_PRODUCT_EMPTY = new ErrorCode(1_030_411_017, "产品【{}】尚未维护供货关系，请先在供应商档案维护供货产品");
+    ErrorCode DROPSHIP_ITEM_SUPPLIER_PRODUCT_MISMATCH = new ErrorCode(1_030_411_018, "产品【{}】与所选工厂不匹配，请选择供应该产品的工厂");
 
     // ========== ERP 导入 1-030-700-000 ==========
     ErrorCode ERP_IMPORT_LIST_IS_EMPTY = new ErrorCode(1_030_700_000, "导入列表不能为空");

@@ -55,6 +55,26 @@ public interface ErpSaleOrderService {
     void updateSaleOrderReceiptPrice(Long id, java.math.BigDecimal receiptPrice);
 
     /**
+     * 已收合计：挂本订单已审收款 + 挂本单出库单已审收款。草稿不计。
+     */
+    BigDecimal getApprovedReceiptPrice(Long saleOrderId);
+
+    /**
+     * 未收 = 订单总额 − {@link #getApprovedReceiptPrice(Long)}
+     */
+    BigDecimal getUnpaidPrice(Long saleOrderId);
+
+    /**
+     * 批量已收合计，key 为销售订单编号
+     */
+    Map<Long, BigDecimal> getApprovedReceiptPriceMap(Collection<Long> saleOrderIds);
+
+    /**
+     * 批量未收，key 为销售订单编号
+     */
+    Map<Long, BigDecimal> getUnpaidPriceMap(Collection<Long> saleOrderIds);
+
+    /**
      * 关单：关闭全部行剩余数量并释放预占
      */
     void closeSaleOrder(Long id);

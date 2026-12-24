@@ -58,8 +58,12 @@ public interface ErpSaleOrderMapper extends BaseMapperX<ErpSaleOrderDO> {
                     .apply("t.return_count < t.out_count");
         }
         if (Boolean.TRUE.equals(reqVO.getReceiptEnable())) {
+            // 未收 = 订单总额 − 挂订单已收 − 挂出库已收（草稿不计，receipt_price 仅已审）
             query.eq(ErpSaleOrderDO::getStatus, ErpAuditStatus.APPROVE.getStatus())
-                    .apply("IFNULL(t.receipt_price, 0) < t.total_price");
+                    .apply("IFNULL(t.total_price, 0) - IFNULL(t.receipt_price, 0) - IFNULL(("
+                            + "SELECT SUM(IFNULL(o.receipt_price, 0)) FROM erp_sale_out o "
+                            + "WHERE o.order_id = t.id AND o.deleted = 0 AND o.tenant_id = t.tenant_id"
+                            + "), 0) > 0");
         }
         if (reqVO.getProductId() != null) {
             query.leftJoin(ErpSaleOrderItemDO.class, ErpSaleOrderItemDO::getOrderId, ErpSaleOrderDO::getId)

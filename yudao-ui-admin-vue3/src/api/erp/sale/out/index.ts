@@ -5,9 +5,13 @@ export interface SaleOutVO {
   id: number // 销售出库编号
   no: string // 销售出库号
   customerId: number // 客户编号
+  orderId?: number // 销售订单编号
   outTime: Date // 出库时间
   totalCount: number // 合计数量
   totalPrice: number // 合计金额，单位：元
+  receiptPrice?: number // 挂本出库单已收
+  totalReceiptPrice?: number // 订单已收合计
+  unpaidPrice?: number // 订单未收余额
   status: number // 状态
   remark: string // 备注
 }

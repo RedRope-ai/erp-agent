@@ -37,9 +37,17 @@
             :rules="formRules.supplierId"
             class="mb-0px!"
           >
-            <el-select v-model="row.supplierId" clearable filterable placeholder="请选择工厂">
+            <el-select
+              v-model="row.supplierId"
+              clearable
+              filterable
+              :disabled="!row.productId"
+              :placeholder="factoryPlaceholder(row)"
+              :loading="!!factoryLoading[row.productId]"
+              no-data-text="该产品尚未维护供货关系，请先在供应商档案维护供货产品"
+            >
               <el-option
-                v-for="item in supplierList"
+                v-for="item in factoriesOf(row.productId)"
                 :key="item.id"
                 :label="item.name"
                 :value="item.id"
@@ -246,7 +254,49 @@ const formRef = ref() // 表单 Ref
 const productList = ref<ProductVO[]>([]) // 产品列表
 const warehouseList = ref<WarehouseVO[]>([]) // 仓库列表
 const defaultWarehouse = ref<WarehouseVO>() // 默认仓库
-const supplierList = ref<SupplierVO[]>([])
+const factoryMap = ref<Record<number, SupplierVO[]>>({})
+const factoryLoading = reactive<Record<number, boolean>>({})
+const emptyFactoryWarned = new Set<number>()
+const message = useMessage()
+
+const factoriesOf = (productId?: number) => {
+  if (!productId) {
+    return []
+  }
+  return factoryMap.value[productId] || []
+}
+const factoryPlaceholder = (row: { productId?: number }) => {
+  if (!row.productId) {
+    return '请先选择产品'
+  }
+  if (factoryLoading[row.productId]) {
+    return '加载工厂中'
+  }
+  if ((factoryMap.value[row.productId] || []).length === 0) {
+    return '请先维护供货产品'
+  }
+  return '请选择工厂'
+}
+const loadFactories = async (productId?: number, warnEmpty = false) => {
+  if (!productId) {
+    return [] as SupplierVO[]
+  }
+  if (factoryMap.value[productId]) {
+    return factoryMap.value[productId]
+  }
+  factoryLoading[productId] = true
+  try {
+    const list = ((await SupplierApi.getSupplierSimpleList(productId)) || []) as SupplierVO[]
+    factoryMap.value = { ...factoryMap.value, [productId]: list }
+    if (warnEmpty && list.length === 0 && !emptyFactoryWarned.has(productId)) {
+      emptyFactoryWarned.add(productId)
+      message.warning('该产品尚未维护供货关系，请先在供应商档案维护供货产品')
+    }
+    return list
+  } finally {
+    factoryLoading[productId] = false
+  }
+}
 
 /** 初始化设置出库项 */
 watch(
@@ -335,13 +385,28 @@ const handleDelete = (index: number) => {
 }
 
 /** 处理产品变更 */
-const onChangeProduct = (productId, row) => {
+const onChangeProduct = async (productId, row) => {
   const product = productList.value.find((item) => item.id === productId)
   if (product) {
     row.productUnitId = product.unitId
     row.productUnitName = product.unitName
     row.productBarCode = product.barCode
     row.productPrice = product.salePrice
+  } else {
+    row.productUnitId = undefined
+    row.productUnitName = undefined
+    row.productBarCode = undefined
+    row.productPrice = undefined
+  }
+  if (props.dropship) {
+    if (!productId) {
+      row.supplierId = undefined
+    } else {
+      const list = await loadFactories(productId, true)
+      if (row.supplierId && !list.some((item) => item.id === row.supplierId)) {
+        row.supplierId = undefined
+      }
+    }
   }
   // 加载库存
   setStockCount(row)
@@ -371,12 +436,28 @@ const validate = () => {
 const emit = defineEmits(['import'])
 defineExpose({ validate })
 
+watch(
+  () => formData.value.map((item) => item.productId),
+  (ids) => {
+    if (!props.dropship) {
+      return
+    }
+    ids.filter((id): id is number => id != null).forEach((id) => loadFactories(id))
+  }
+)
+
 /** 初始化 */
 onMounted(async () => {
   productList.value = await ProductApi.getProductSimpleList()
   warehouseList.value = await WarehouseApi.getWarehouseSimpleList()
-  supplierList.value = await SupplierApi.getSupplierSimpleList()
   defaultWarehouse.value = warehouseList.value.find((item) => item.defaultStatus)
+  if (props.dropship) {
+    formData.value.forEach((item) => {
+      if (item.productId) {
+        loadFactories(item.productId)
+      }
+    })
+  }
   formData.value.forEach((item) => {
     if (!props.dropship && item.warehouseId == null) {
       item.warehouseId = defaultWarehouse.value?.id

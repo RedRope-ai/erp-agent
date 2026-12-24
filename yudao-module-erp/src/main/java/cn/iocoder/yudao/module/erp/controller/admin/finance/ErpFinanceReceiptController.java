@@ -16,9 +16,13 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinanceReceiptItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
+import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
 import cn.iocoder.yudao.module.erp.service.finance.ErpFinanceReceiptService;
 import cn.iocoder.yudao.module.erp.service.sale.ErpCustomerService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOrderService;
+import cn.iocoder.yudao.module.erp.service.sale.ErpSaleOutService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import cn.iocoder.yudao.module.system.api.user.dto.AdminUserRespDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -52,6 +56,10 @@ public class ErpFinanceReceiptController {
     private ErpCustomerService customerService;
     @Resource
     private ErpAccountService accountService;
+    @Resource
+    private ErpSaleOrderService saleOrderService;
+    @Resource
+    private ErpSaleOutService saleOutService;
 
     @Resource
     private AdminUserApi adminUserApi;
@@ -99,8 +107,11 @@ public class ErpFinanceReceiptController {
             return success(null);
         }
         List<ErpFinanceReceiptItemDO> receiptItemList = financeReceiptService.getFinanceReceiptItemListByReceiptId(id);
-        return success(BeanUtils.toBean(receipt, ErpFinanceReceiptRespVO.class, financeReceiptVO ->
-                financeReceiptVO.setItems(BeanUtils.toBean(receiptItemList, ErpFinanceReceiptRespVO.Item.class))));
+        return success(BeanUtils.toBean(receipt, ErpFinanceReceiptRespVO.class, financeReceiptVO -> {
+            List<ErpFinanceReceiptRespVO.Item> items = BeanUtils.toBean(receiptItemList, ErpFinanceReceiptRespVO.Item.class);
+            fillReceiptItemUnpaid(items);
+            financeReceiptVO.setItems(items);
+        }));
     }
 
     @GetMapping("/page")
@@ -148,6 +159,28 @@ public class ErpFinanceReceiptController {
             MapUtils.findAndThen(userMap, Long.parseLong(receipt.getCreator()), user -> receipt.setCreatorName(user.getNickname()));
             MapUtils.findAndThen(userMap, receipt.getFinanceUserId(), user -> receipt.setFinanceUserName(user.getNickname()));
         });
+    }
+
+    private void fillReceiptItemUnpaid(List<ErpFinanceReceiptRespVO.Item> items) {
+        if (CollUtil.isEmpty(items)) {
+            return;
+        }
+        for (ErpFinanceReceiptRespVO.Item item : items) {
+            Long orderId = null;
+            if (ErpBizTypeEnum.SALE_ORDER.getType().equals(item.getBizType())) {
+                orderId = item.getBizId();
+            } else if (ErpBizTypeEnum.SALE_OUT.getType().equals(item.getBizType()) && item.getBizId() != null) {
+                ErpSaleOutDO saleOut = saleOutService.getSaleOut(item.getBizId());
+                if (saleOut != null) {
+                    orderId = saleOut.getOrderId();
+                }
+            }
+            if (orderId == null) {
+                continue;
+            }
+            item.setOrderId(orderId);
+            item.setUnpaidPrice(saleOrderService.getUnpaidPrice(orderId));
+        }
     }
 
 }
